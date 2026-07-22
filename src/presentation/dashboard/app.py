@@ -166,6 +166,7 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
                 macd = ema12 - ema26
                 signal_line = macd.ewm(span=9).mean()
                 macd_signal = "yukarı kesiş ✅" if macd.iloc[-1] > signal_line.iloc[-1] else "aşağı kesiş ❌"
+<<<<<<< HEAD
                                 # BOLLİNGER
                 sma20_bb = close.rolling(20).mean()
                 std20 = close.rolling(20).std()
@@ -204,6 +205,8 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
                 elif price >= cam["R2"]: cam_signal = "🟠 R2'ye yakın - İzle"
                 elif cam["S3"] < price < cam["R3"]: cam_signal = "⚪ Normal aralıkta"
                 else: cam_signal = "⚪ Hesaplanamadı"
+=======
+>>>>>>> ab89805287dccbbb39ec69771f91ecd310cd5bf1
                 
                 # Trend
                 sma20 = close.rolling(20).mean().iloc[-1]
@@ -269,6 +272,7 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
             # Hacim
             if volume_ratio > 150: confidence += 8; reasons.append("✅ Yüksek hacim (ilgi var)")
             elif volume_ratio < 50: confidence -= 5; reasons.append("⚠️ Düşük hacim")
+<<<<<<< HEAD
                         # Bollinger
             if bb_position > 80:
                 confidence -= 8; reasons.append("⚠️ Bollinger üst bant (aşırı alım)")
@@ -286,6 +290,9 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
                 confidence -= 10; reasons.append(f"⚠️ Camarilla R3 direncinde (satış: {cam['R3']:.2f})")
             elif price >= cam["R2"]:
                 confidence -= 5; reasons.append(f"⚠️ Camarilla R2'ye yakın ({cam['R2']:.2f})")
+=======
+            
+>>>>>>> ab89805287dccbbb39ec69771f91ecd310cd5bf1
             # F/K sektör karşılaştırması
             if pe > 0 and sector_fk > 0:
                 if pe < sector_fk * 0.7: confidence += 10; reasons.append(f"✅ F/K sektör altında ({pe:.1f} < {sector_fk})")
@@ -329,8 +336,11 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
                 "price": price, "change": change, "confidence": confidence,
                 "signal": sig, "sclass": sclass,
                 "rsi": round(rsi_val,1), "macd": macd_signal, "trend": trend,
+<<<<<<< HEAD
                 "bb_signal": bb_signal, "bb_position": round(bb_position, 1), "bb_width": round(bb_width, 1),
                 "cam": cam, "cam_signal": cam_signal,
+=======
+>>>>>>> ab89805287dccbbb39ec69771f91ecd310cd5bf1
                 "volume_ratio": round(volume_ratio,1), "whale": whale,
                 "pe": round(pe,1) if pe else 0, "pb": round(pb,2) if pb else 0,
                 "sector_fk": sector_fk, "sector_pb": sector_pb,
@@ -387,6 +397,7 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
             col2.metric("MACD", r['macd'])
             col3.metric("Trend", r['trend'])
             col4.metric("Volatilite", f"%{r['volatility']:.1f}")
+<<<<<<< HEAD
                         # BOLLİNGER + CAMARİLLA
             st.markdown("---")
             st.subheader("📊 Bollinger & Camarilla Seviyeleri")
@@ -421,6 +432,8 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
                             <b style="font-size:13px;">{val:.2f}</b>
                         </div>
                         """, unsafe_allow_html=True)
+=======
+>>>>>>> ab89805287dccbbb39ec69771f91ecd310cd5bf1
             
             # SEKTÖR KARŞILAŞTIRMASI
             if r['pe'] > 0:

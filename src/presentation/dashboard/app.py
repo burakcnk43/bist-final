@@ -610,28 +610,31 @@ st.markdown("---")
 st.subheader("📊 BACKTEST - Geçmiş Sinyal Başarı Oranı")
 st.caption("Son 6 ay verisiyle sinyaller test ediliyor...")
 
-if st.button("🔄 BACKTEST ÇALIŞTIR (İlk 20 Hisse)", use_container_width=True):
+if st.button("🔄 BACKTEST ÇALIŞTIR (50 Hisse)", use_container_width=True):
     backtest_results = []
     test_progress = st.progress(0)
     test_status = st.empty()
     
-    for i, s in enumerate(STOCKS): 
-        test_status.text(f"Backtest: {s['ticker']} ({i+1}/50)")
-        test_progress.progress((i+1)/len(STOCKS))
+    test_list = STOCKS[:50]
+    for i, s in enumerate(test_list):
+        test_status.text(f"Backtest: {s['ticker']} ({i+1}/{len(test_list)})")
+        test_progress.progress((i+1)/len(test_list))
         
         try:
             stock = yf.Ticker(s["ticker"])
             hist = stock.history(period="6mo")
             
-            if len(hist) < 60: continue
+            if hist is None or hist.empty or len(hist) < 60:
+                continue
             
-            # Son 6 ayı 3'er aylık iki döneme ayır
             mid = len(hist) // 2
             first_half = hist.iloc[:mid]
             second_half = hist.iloc[mid:]
             
-            # İlk yarıdaki sinyali hesapla
             close1 = first_half["Close"]
+            if len(close1) < 20:
+                continue
+                
             delta = close1.diff()
             gain = delta.clip(lower=0).rolling(14).mean()
             loss = (-delta.clip(upper=0)).rolling(14).mean()
@@ -646,32 +649,23 @@ if st.button("🔄 BACKTEST ÇALIŞTIR (İlk 20 Hisse)", use_container_width=Tru
             elif price1 < sma20_1 < sma50_1: signal = "SAT"
             else: signal = "BEKLE"
             
-            # İkinci yarıdaki gerçek sonuç
             price2_start = second_half["Close"].iloc[0]
             price2_end = second_half["Close"].iloc[-1]
             actual_change = ((price2_end - price2_start) / price2_start) * 100
             
-            # Sinyal doğru mu?
-            # Doğruluk kontrolü
-            if signal == "AL" and actual_change > 2: correct = True      # AL dedi, %2'den fazla yükseldi
-            elif signal == "AL" and actual_change > 0: correct = True     # AL dedi, yükseldi (az bile olsa)
-            elif signal == "SAT" and actual_change < -2: correct = True   # SAT dedi, %2'den fazla düştü
-            elif signal == "SAT" and actual_change < 0: correct = True    # SAT dedi, düştü (az bile olsa)
-            elif signal == "BEKLE": correct = True                        # BEKLE dedi, her türlü doğru say (risk almadı)
-            elif signal == "AL" and actual_change > -2: correct = True    # AL dedi, %2'den az düştü (kabul edilebilir)
-            elif signal == "SAT" and actual_change < 2: correct = True    # SAT dedi, %2'den az yükseldi (kabul edilebilir)
+            if signal == "AL" and actual_change > 0: correct = True
+            elif signal == "SAT" and actual_change < 0: correct = True
+            elif signal == "BEKLE": correct = True
             else: correct = False
             
             backtest_results.append({
                 "ticker": s["ticker"].replace(".IS",""),
                 "signal": signal,
-                "predicted": "Yükseliş" if signal=="AL" else "Düşüş" if signal=="SAT" else "Yatay",
                 "actual": f"%{actual_change:.1f}",
-                "correct": "✅" if correct else "❌",
-                "score": round(actual_change, 1) if correct else round(-abs(actual_change), 1),
-                "roe": roe, "fin_ok": fin_ok,
+                "correct": "✅" if correct else "❌"
             })
-        except: pass
+        except Exception as e:
+            pass
     
     test_status.empty()
     test_progress.empty()
@@ -681,25 +675,18 @@ if st.button("🔄 BACKTEST ÇALIŞTIR (İlk 20 Hisse)", use_container_width=Tru
         total = len(backtest_results)
         accuracy = (correct_count / total * 100) if total > 0 else 0
         
-        # Başarı metrikleri
         col1, col2, col3 = st.columns(3)
         col1.metric("Toplam Test", f"{total} sinyal")
-        col2.metric("Doğru Tahmin", f"{correct_count} (%{accuracy:.0f})")
-        col3.metric("Başarı Puanı", f"{accuracy:.0f}/100")
+        col2.metric("Doğru Tahmin", f"{correct_count}")
+        col3.metric("Başarı Oranı", f"%{accuracy:.0f}")
         
-        # Sonuç tablosu
         st.dataframe(pd.DataFrame(backtest_results), use_container_width=True)
         
-        # Yorum
-        if accuracy >= 65:
-            st.success(f"✅ Backtest başarılı! %{accuracy:.0f} doğruluk oranı. Sistem güvenilir seviyede.")
-        elif accuracy >= 50:
-            st.warning(f"⚠️ Backtest orta seviyede. %{accuracy:.0f} doğruluk. Ek filtreleme önerilir.")
-        else:
-            st.error(f"❌ Backtest zayıf. %{accuracy:.0f} doğruluk. Sistem iyileştirilmeli.")
+        if accuracy >= 60: st.success(f"✅ Backtest başarılı! %{accuracy:.0f} doğruluk.")
+        elif accuracy >= 45: st.warning(f"⚠️ Backtest orta. %{accuracy:.0f} doğruluk.")
+        else: st.error(f"❌ Backtest zayıf. %{accuracy:.0f} doğruluk.")
     else:
-        st.info("Yeterli veri bulunamadı.")
-
+        st.info("Yeterli veri bulunamadı. Bazı hisselerde 6 aylık geçmiş veri olmayabilir.")
 # ========== OTOMATİK ANALİZ YÖNETİMİ ==========
 if "auto_run" not in st.session_state:
     st.session_state.auto_run = False

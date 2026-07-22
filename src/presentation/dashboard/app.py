@@ -230,77 +230,80 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
             pb = round(pb, 2) if pb else None
             fin_ok = bool(pe or pb or roe)
             
-            # ===== GÜVEN SKORU (AÇIKLAMALI) =====
+# GÜVEN SKORU HESAPLAMA KISMINI BUNUNLA DEĞİŞTİR
+# (reasons = [] ve confidence = 50 yazan yerden itibaren, sinyal kısmına kadar)
+
             reasons = []
             confidence = 50
             
-            # RSI
-            if rsi_val < 30:
-                confidence += 15; reasons.append("✅ RSI aşırı satım (dip fırsatı)")
-            elif rsi_val < 40:
-                confidence += 8; reasons.append("✅ RSI düşük bölgede")
-            elif rsi_val > 70:
-                confidence -= 12; reasons.append("⚠️ RSI aşırı alım (düzeltme riski)")
-            elif rsi_val > 60:
-                confidence -= 4; reasons.append("⚠️ RSI yüksek bölgede")
-            else:
-                reasons.append("ℹ️ RSI normal aralıkta")
+            # Her gösterge için ayrı puan
+            rsi_score = 0
+            macd_score = 0
+            trend_score = 0
+            bb_score = 0
+            cam_score = 0
+            vol_score = 0
+            fk_score = 0
+            pb_score = 0
+            roe_score = 0
             
-            # MACD
-            if "yukarı" in macd_signal:
-                confidence += 10; reasons.append("✅ MACD yukarı kesti")
-            elif "aşağı" in macd_signal:
-                confidence -= 8; reasons.append("⚠️ MACD aşağı kesti")
+            # 1. RSI (en güçlü sinyal)
+            if rsi_val < 30: rsi_score = 3; reasons.append(("✅", f"RSI aşırı satım ({rsi_val:.0f}) - Güçlü alım"))
+            elif rsi_val < 40: rsi_score = 2; reasons.append(("✅", f"RSI düşük ({rsi_val:.0f})"))
+            elif rsi_val > 70: rsi_score = -3; reasons.append(("⚠️", f"RSI aşırı alım ({rsi_val:.0f}) - Güçlü satış"))
+            elif rsi_val > 60: rsi_score = -1
             
-            # Trend
-            if trend == "GÜÇLÜ YÜKSELİŞ":
-                confidence += 12; reasons.append("✅ Güçlü yükseliş trendi")
-            elif trend == "YÜKSELİŞ":
-                confidence += 6; reasons.append("✅ Yükseliş trendi")
-            elif trend == "GÜÇLÜ DÜŞÜŞ":
-                confidence -= 15; reasons.append("⚠️ Güçlü düşüş trendi")
-            elif trend == "DÜŞÜŞ":
-                confidence -= 8; reasons.append("⚠️ Düşüş trendi")
+            # 2. MACD
+            if "yukarı" in macd_signal: macd_score = 2; reasons.append(("✅", "MACD al sinyali"))
+            elif "aşağı" in macd_signal: macd_score = -2; reasons.append(("⚠️", "MACD sat sinyali"))
             
-            # Değişim
-            if change > 3: confidence += 10; reasons.append("✅ Güçlü günlük yükseliş")
-            elif change > 1: confidence += 4
-            elif change < -3: confidence -= 12; reasons.append("⚠️ Sert düşüş")
-            elif change < -1: confidence -= 5
+            # 3. Trend
+            if trend == "GÜÇLÜ YÜKSELİŞ": trend_score = 3
+            elif trend == "YÜKSELİŞ": trend_score = 2
+            elif trend == "GÜÇLÜ DÜŞÜŞ": trend_score = -3; reasons.append(("⚠️", "Güçlü düşüş"))
+            elif trend == "DÜŞÜŞ": trend_score = -2
             
-            # Hacim
-            if volume_ratio > 150: confidence += 8; reasons.append("✅ Yüksek hacim (ilgi var)")
-            elif volume_ratio < 50: confidence -= 5; reasons.append("⚠️ Düşük hacim")
-
-             # Bollinger
-            if bb_position > 80:
-                confidence -= 8; reasons.append("⚠️ Bollinger üst bant (aşırı alım)")
-            elif bb_position < 20:
-                confidence += 10; reasons.append("✅ Bollinger alt bant (aşırı satım fırsatı)")
-            elif bb_width < 5:
-                confidence += 5; reasons.append("✅ Bollinger sıkışması (büyük hareket yakın)")
+            # 4. Bollinger
+            if bb_signal == "Alt bant (aşırı satım)": bb_score = 2; reasons.append(("✅", "Bollinger dip"))
+            elif bb_signal == "Üst bant (aşırı alım)": bb_score = -2; reasons.append(("⚠️", "Bollinger tepe"))
             
-            # Camarilla
-            if price <= cam["S3"]:
-                confidence += 12; reasons.append(f"✅ Camarilla S3 desteğinde (dip alım: {cam['S3']:.2f})")
-            elif price <= cam["S2"]:
-                confidence += 6; reasons.append(f"✅ Camarilla S2'ye yakın ({cam['S2']:.2f})")
-            elif price >= cam["R3"]:
-                confidence -= 10; reasons.append(f"⚠️ Camarilla R3 direncinde (satış: {cam['R3']:.2f})")
-            elif price >= cam["R2"]:
-                confidence -= 5; reasons.append(f"⚠️ Camarilla R2'ye yakın ({cam['R2']:.2f})")
-
-            # F/K sektör karşılaştırması
-            if pe > 0 and sector_fk > 0:
-                if pe < sector_fk * 0.7: confidence += 10; reasons.append(f"✅ F/K sektör altında ({pe:.1f} < {sector_fk})")
-                elif pe > sector_fk * 1.5: confidence -= 8; reasons.append(f"⚠️ F/K sektör üstünde ({pe:.1f} > {sector_fk})")
+            # 5. Camarilla
+            if "AL" in cam_signal: cam_score = 3; reasons.append(("✅", f"Camarilla dip alım"))
+            elif "SAT" in cam_signal: cam_score = -3; reasons.append(("⚠️", f"Camarilla tepe satış"))
             
-            # PD/DD sektör karşılaştırması
-            if pb > 0 and sector_pb > 0:
-                if pb < sector_pb * 0.7: confidence += 8; reasons.append(f"✅ PD/DD sektör altında")
-                elif pb > sector_pb * 1.5: confidence -= 5; reasons.append(f"⚠️ PD/DD sektör üstünde")
+            # 6. Hacim
+            if vol_ratio > 200: vol_score = 2; reasons.append(("✅", "Çok yüksek hacim"))
+            elif vol_ratio > 150: vol_score = 1
             
-            confidence = min(100, max(5, int(confidence)))
+            # 7. Günlük değişim
+            if change > 5: vol_score += 2
+            elif change > 2: vol_score += 1
+            elif change < -5: vol_score -= 2; reasons.append(("⚠️", "Sert düşüş"))
+            elif change < -2: vol_score -= 1
+            
+            # 8-9-10. Bilanço
+            if pe and pe > 0 and pe < 12: fk_score = 2; reasons.append(("✅", f"F/K={pe:.1f} cazip"))
+            elif pe and pe > 30: fk_score = -1
+            
+            if pb and pb < 1.0: pb_score = 2; reasons.append(("✅", f"PD/DD={pb:.2f} iskontolu"))
+            
+            if roe and roe >= 25: roe_score = 2; reasons.append(("✅", f"ROE=%{roe:.1f} yüksek"))
+            elif roe and roe < 0: roe_score = -2
+            
+            # TOPLAM SKOR
+            total_score = 50 + (rsi_score + macd_score + trend_score + bb_score + cam_score + vol_score + fk_score + pb_score + roe_score) * 5
+            confidence = min(100, max(5, int(total_score)))
+            
+            # Sinyal - en az 3 gösterge aynı yönde olmalı
+            positive_signals = sum(1 for s in [rsi_score, macd_score, trend_score, bb_score, cam_score] if s > 0)
+            negative_signals = sum(1 for s in [rsi_score, macd_score, trend_score, bb_score, cam_score] if s < 0)
+            
+            if confidence >= 75 and positive_signals >= 3: sig, sclass = "KESİN AL", "badge-green"
+            elif confidence >= 60 and positive_signals >= 2: sig, sclass = "AL", "badge-green"
+            elif confidence >= 45: sig, sclass = "ALABİLİRSİN", "badge-yellow"
+            elif confidence >= 30: sig, sclass = "BEKLE", "badge-yellow"
+            elif negative_signals >= 3: sig, sclass = "KESİN SAT", "badge-red"
+            else: sig, sclass = "SAT", "badge-red"
                         # BIST 100 trend etkisi
             confidence = int(confidence * trend_effect)
             confidence = min(100, max(5, confidence))

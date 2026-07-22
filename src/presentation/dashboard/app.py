@@ -337,7 +337,7 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
                 "bb_signal": bb_signal, "bb_position": round(bb_position, 1), "bb_width": round(bb_width, 1),
                 "cam": cam, "cam_signal": cam_signal,
                 "volume_ratio": round(volume_ratio,1), "whale": whale,
-                "pe": round(pe,1) if pe else 0, "pb": round(pb,2) if pb else 0,
+                "pe": pe, "pb": pb, "roe": roe, "fin_ok": bool(pe or pb or roe),
                 "sector_fk": sector_fk, "sector_pb": sector_pb,
                 "target": target, "stop": stop,
                 "gain": gain_pct, "loss": loss_pct,

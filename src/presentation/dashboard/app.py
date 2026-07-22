@@ -221,8 +221,14 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
             sector_fk = SECTOR_FK.get(sector, 10)
             sector_pb = SECTOR_PB.get(sector, 1.5)
             
-            pe = info.get("forwardPE", 0) or info.get("trailingPE", 0) or 0
-            pb = info.get("priceToBook", 0) or 0
+            # GERÇEK bilanço verileri (Yahoo Finance)
+            roe_raw = info.get("returnOnEquity")
+            roe = round(roe_raw * 100, 1) if roe_raw is not None else None
+            pe = info.get("forwardPE") or info.get("trailingPE")
+            pe = round(pe, 1) if pe else None
+            pb = info.get("priceToBook")
+            pb = round(pb, 2) if pb else None
+            fin_ok = bool(pe or pb or roe)
             
             # ===== GÜVEN SKORU (AÇIKLAMALI) =====
             reasons = []
@@ -422,12 +428,16 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
                         </div>
                         """, unsafe_allow_html=True)          
             # SEKTÖR KARŞILAŞTIRMASI
-            if r['pe'] > 0:
-                st.markdown("---")
-                st.subheader("📊 Sektör Karşılaştırması")
-                col1, col2 = st.columns(2)
-                col1.metric("F/K", f"{r['pe']:.1f}", delta=f"Sektör: {r['sector_fk']}")
-                col2.metric("PD/DD", f"{r['pb']:.2f}", delta=f"Sektör: {r['sector_pb']}")
+            st.markdown("---")
+            st.subheader("📊 GERÇEK Bilanço Verileri (Yahoo Finance)")
+            if r.get('fin_ok'):
+                c1, c2, c3 = st.columns(3)
+                c1.metric("F/K", f"{r['pe']:.1f}" if r['pe'] else "Veri yok")
+                c2.metric("PD/DD", f"{r['pb']:.2f}" if r['pb'] else "Veri yok")
+                c3.metric("ROE", f"%{r['roe']:.1f}" if r['roe'] else "Veri yok")
+                st.caption("✅ Bu veriler Yahoo Finance'ten GERÇEK olarak çekilmiştir.")
+            else:
+                st.info("⚠️ Bu hisse için Yahoo Finance'te bilanço verisi bulunamadı.")
             
             # RİSK & POZİSYON
             st.markdown("---")
@@ -659,6 +669,7 @@ if st.button("🔄 BACKTEST ÇALIŞTIR (İlk 20 Hisse)", use_container_width=Tru
                 "actual": f"%{actual_change:.1f}",
                 "correct": "✅" if correct else "❌",
                 "score": round(actual_change, 1) if correct else round(-abs(actual_change), 1),
+                "roe": roe, "fin_ok": fin_ok,
             })
         except: pass
     

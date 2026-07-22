@@ -351,6 +351,17 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
             
             st.caption("⚠️ Bu bir karar destek sistemidir. Yatırım tavsiyesi değildir.")
 
+    st.markdown("---")
+    st.subheader("⚡ GÜNLÜK KISA VADE ÖNERİLER")
+    short_term = [r for r in results if r['change'] > 0 and r['rsi'] < 65 and r['volume_ratio'] > 80][:8]
+    if short_term:
+        cols = st.columns(4)
+        for i, r in enumerate(short_term):
+            with cols[i%4]:
+                st.markdown(f'<div style="background:linear-gradient(135deg,rgba(0,255,136,0.08),rgba(0,136,255,0.08));border:2px solid rgba(0,255,136,0.3);border-radius:16px;padding:12px;text-align:center;"><div style="font-size:18px;font-weight:900;">{r["ticker"]}</div><div style="font-size:24px;font-weight:900;">{r["price"]:.2f}₺</div><span class="badge-green">GÜN İÇİ</span></div>', unsafe_allow_html=True)
+    else:
+        st.info("Kısa vade için uygun hisse yok.")
+
 else:
     st.info("👆 'TÜM HİSSELERİ ANALİZ ET' butonuna tıklayın. Her şey GERÇEK verilerle hesaplanacak.")
 
@@ -386,19 +397,24 @@ try:
 except: c3.metric("🛢️ Brent", "Veri yok")
 
 st.markdown("---")
-st.subheader("📊 BACKTEST")
-if st.button("🔄 BACKTEST ÇALIŞTIR", use_container_width=True):
-    backtest_results = []
-    for s in STOCKS[:30]:
+st.markdown("---")
+st.subheader("📊 BACKTEST - Sinyal Başarı Oranı")
+if st.button("🔄 BACKTEST ÇALIŞTIR (50 Hisse)", use_container_width=True):
+    bt_results = []
+    bt_bar = st.progress(0)
+    bt_text = st.empty()
+    
+    for i, s in enumerate(STOCKS[:50]):
+        bt_text.text(f"Backtest: {s['ticker']} ({i+1}/50)")
+        bt_bar.progress((i+1)/50)
         try:
             hist = yf.Ticker(s["ticker"]).history(period="6mo")
             if len(hist) < 60: continue
-            mid = len(hist)//2
+            mid = len(hist) // 2
             first, second = hist.iloc[:mid], hist.iloc[mid:]
             c1 = first["Close"]
-            delta = c1.diff(); gain = delta.clip(lower=0).rolling(14).mean(); loss = (-delta.clip(upper=0)).rolling(14).mean()
-            rs = (gain / loss.replace(0,1)).iloc[-1]; rsi1 = 100 - (100/(1+rs))
-            sma20_1 = c1.rolling(20).mean().iloc[-1]; sma50_1 = c1.rolling(50).mean().iloc[-1] if len(c1)>=50 else sma20_1
+            sma20_1 = c1.rolling(20).mean().iloc[-1]
+            sma50_1 = c1.rolling(50).mean().iloc[-1] if len(c1)>=50 else sma20_1
             price1 = c1.iloc[-1]
             if price1 > sma20_1 > sma50_1: signal = "AL"
             elif price1 < sma20_1 < sma50_1: signal = "SAT"
@@ -406,15 +422,25 @@ if st.button("🔄 BACKTEST ÇALIŞTIR", use_container_width=True):
             p2s, p2e = second["Close"].iloc[0], second["Close"].iloc[-1]
             actual = ((p2e - p2s) / p2s) * 100
             correct = (signal == "AL" and actual > 0) or (signal == "SAT" and actual < 0) or signal == "BEKLE"
-            backtest_results.append({"ticker":s["ticker"].replace(".IS",""),"signal":signal,"actual":f"%{actual:.1f}","correct":"✅" if correct else "❌"})
+            bt_results.append({
+                "ticker": s["ticker"].replace(".IS",""),
+                "signal": signal,
+                "actual": f"%{actual:.1f}",
+                "correct": "✅" if correct else "❌"
+            })
         except: pass
-    if backtest_results:
-        correct_count = sum(1 for r in backtest_results if r["correct"] == "✅")
-        accuracy = (correct_count / len(backtest_results)) * 100
-        cols = st.columns(3)
-        cols[0].metric("Test", len(backtest_results))
-        cols[1].metric("Doğru", correct_count)
-        cols[2].metric("Başarı", f"%{accuracy:.0f}")
-        st.dataframe(pd.DataFrame(backtest_results), use_container_width=True)
+    
+    bt_text.empty(); bt_bar.empty()
+    if bt_results:
+        correct = sum(1 for r in bt_results if r["correct"] == "✅")
+        total = len(bt_results)
+        acc = (correct/total)*100
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Test Edilen", total)
+        c2.metric("Doğru", correct)
+        c3.metric("Başarı", f"%{acc:.0f}")
+        st.dataframe(pd.DataFrame(bt_results), use_container_width=True)
+    else:
+        st.info("Veri bulunamadı.")
 
 st.caption("⚠️ Karar Destek Sistemidir. Yatırım tavsiyesi DEĞİLDİR.")

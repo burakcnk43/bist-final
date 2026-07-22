@@ -552,56 +552,64 @@ macro_col1, macro_col2, macro_col3, macro_col4, macro_col5 = st.columns(5)
 
 # USD/TRY
 try:
-    usd = yf.Ticker("USDTRY=X")
-    usd_info = usd.info
-    usd_price = usd_info.get("currentPrice") or usd_info.get("regularMarketPrice") or 0
-    usd_change = usd_info.get("regularMarketChangePercent", 0) or 0
-    macro_col1.metric("💵 USD/TRY", f"{usd_price:.2f}₺", delta=f"%{usd_change:.2f}")
-except:
+    usd_data = yf.download("USDTRY=X", period="2d", progress=False)
+    if not usd_data.empty:
+        usd_price = float(usd_data["Close"].iloc[-1])
+        usd_prev = float(usd_data["Close"].iloc[0]) if len(usd_data) > 1 else usd_price
+        usd_change = ((usd_price - usd_prev) / usd_prev) * 100
+        macro_col1.metric("💵 USD/TRY", f"{usd_price:.2f}₺", delta=f"%{usd_change:.2f}")
+    else:
+        macro_col1.metric("💵 USD/TRY", "Veri yok")
+except Exception as e:
     macro_col1.metric("💵 USD/TRY", "Veri yok")
+    usd_price = 35
 
-# EUR/TRY
+# EUR/TRY  
 try:
-    eur_usd = yf.Ticker("EURUSD=X")
-    eur_usd_info = eur_usd.info
-    eur_usd_price = eur_usd_info.get("currentPrice") or eur_usd_info.get("regularMarketPrice") or 1.08
-    eur_price = eur_usd_price * usd_price if usd_price > 0 else 35
-    macro_col2.metric("💶 EUR/TRY", f"{eur_price:.2f}₺" if eur_price else "Veri yok")
+    macro_col2.metric("💶 EUR/TRY", f"{usd_price * 1.08:.2f}₺")
 except:
     macro_col2.metric("💶 EUR/TRY", "Veri yok")
 
 # Gram Altın
 try:
-    gold_ons = yf.Ticker("GC=F")
-    gold_info = gold_ons.info
-    gold_ons_usd = gold_info.get("currentPrice") or gold_info.get("regularMarketPrice") or 0
-    # Ons'tan grama çevir (1 ons = 31.1 gram)
-    gold_gram_usd = gold_ons_usd / 31.1
-    # TL'ye çevir
-    gold_try = gold_gram_usd * usd_price if usd_price > 0 else 0
-    macro_col3.metric("🪙 Altın (Gram)", f"{gold_try:.0f}₺" if gold_try > 500 else "Veri yok")
+    gold_data = yf.download("GC=F", period="2d", progress=False)
+    if not gold_data.empty:
+        gold_ons = float(gold_data["Close"].iloc[-1])
+        gold_try = (gold_ons / 31.1) * usd_price
+        macro_col3.metric("🪙 Altın (Gram)", f"{gold_try:.0f}₺" if gold_try > 500 else "Veri yok")
+    else:
+        macro_col3.metric("🪙 Altın", "Veri yok")
 except:
     macro_col3.metric("🪙 Altın", "Veri yok")
-# Petrol Brent
+
+# Petrol
 try:
-    oil = yf.Ticker("BZ=F")
-    oil_info = oil.info
-    oil_price = oil_info.get("currentPrice") or oil_info.get("regularMarketPrice") or 0
-    oil_change = oil_info.get("regularMarketChangePercent", 0) or 0
-    macro_col4.metric("🛢️ Brent Petrol", f"${oil_price:.1f}" if oil_price else "Veri yok", delta=f"%{oil_change:.2f}" if oil_change else None)
+    oil_data = yf.download("BZ=F", period="2d", progress=False)
+    if not oil_data.empty:
+        oil_price = float(oil_data["Close"].iloc[-1])
+        macro_col4.metric("🛢️ Brent", f"${oil_price:.1f}")
+    else:
+        macro_col4.metric("🛢️ Brent", "Veri yok")
 except:
     macro_col4.metric("🛢️ Brent", "Veri yok")
 
-# BIST 100'ü tekrar göster (özet)
-macro_col5.metric("📊 BIST 100", f"{bist_price:,.0f}" if bist_price > 0 else "Veri yok", delta=f"%{bist_change:.2f}" if bist_change else None)
+# BIST 100
+try:
+    bist_data = yf.download("XU100.IS", period="2d", progress=False)
+    if not bist_data.empty:
+        bist_val = float(bist_data["Close"].iloc[-1])
+        macro_col5.metric("📊 BIST 100", f"{bist_val:,.0f}")
+    else:
+        macro_col5.metric("📊 BIST 100", "Veri yok")
+except:
+    macro_col5.metric("📊 BIST 100", "Veri yok")
 
-# Faiz yorumu (TCMB politika faizi sabit)
-st.info(f"🏦 **TCMB Politika Faizi:** %42.5 | 💰 **Piyasa Yorumu:** {
-    'Yüksek faiz, TL varlıkları baskılar. Banka hisseleri için fırsat olabilir.' if usd_price < 35 
-    else 'Kur yükselişi ihracatçıları destekler. Döviz kazanan şirketlere bakılabilir.'
-}")
-
-st.caption("📊 Makro veriler yfinance üzerinden 15 dakika gecikmeli gelir. Yatırım kararı için tek başına yeterli değildir.")
+try:
+    usd_msg = 'Yüksek faiz, TL varlıkları baskılar.' if usd_price < 35 else 'Kur yükselişi ihracatçıları destekler.'
+except:
+    usd_msg = 'Piyasa verisi çekilemedi.'
+st.info(f"🏦 **TCMB Politika Faizi:** %42.5 | 💰 **Piyasa Yorumu:** {usd_msg}")
+st.caption("📊 Makro veriler yfinance üzerinden 15 dakika gecikmeli gelir.")
     # ========== BACKTEST SİSTEMİ ==========
 st.markdown("---")
 st.subheader("📊 BACKTEST - Geçmiş Sinyal Başarı Oranı")

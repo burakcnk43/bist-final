@@ -616,7 +616,7 @@ if st.button("🔄 BACKTEST ÇALIŞTIR (İlk 20 Hisse)", use_container_width=Tru
     test_status = st.empty()
     
     for i, s in enumerate(STOCKS): 
-        test_status.text(f"Backtest: {s['ticker']} ({i+1}/20)")
+        test_status.text(f"Backtest: {s['ticker']} ({i+1}/50)")
         test_progress.progress((i+1)/len(STOCKS))
         
         try:

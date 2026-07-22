@@ -1,126 +1,211 @@
-# BIST AI ANALYZER PRO v10 - GÜVENİLİR SÜRÜM
+# BIST AI ANALYZER PRO v13 - TÜM DÜZELTMELER
 import streamlit as st
 import pandas as pd
 import numpy as np
-from datetime import datetime, timedelta
+from datetime import datetime
 import yfinance as yf
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
-import requests, random, json
-trend_effect = 1.0
+import requests, random
 
 st.set_page_config(page_title="BIST AI ANALYZER PRO", page_icon="📊", layout="wide")
 
 st.markdown("""
 <style>
     .stApp { background: linear-gradient(135deg, #0a0a0f 0%, #1a1a2e 50%, #16213e 100%); }
-    .glass { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 18px; margin: 6px 0; }
     .big-price { font-size: 48px; font-weight: 900; color: #fff; }
     .green { color: #00ff88; } .red { color: #ff4444; } .yellow { color: #ffaa00; }
-    .badge-green { background: #00cc44; color: #000; padding: 4px 10px; border-radius: 6px; font-weight: 700; }
-    .badge-yellow { background: #ffaa00; color: #000; padding: 4px 10px; border-radius: 6px; font-weight: 700; }
-    .badge-red { background: #ff3333; color: #fff; padding: 4px 10px; border-radius: 6px; font-weight: 700; }
+    .badge-green { background: #00cc44; color: #000; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; }
+    .badge-yellow { background: #ffaa00; color: #000; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; }
+    .badge-red { background: #ff3333; color: #fff; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; }
     .ticker-bar { background: rgba(0,0,0,0.5); padding: 6px 18px; border-radius: 6px; font-family: monospace; font-size: 12px; }
     .row { display: flex; justify-content: space-between; align-items: center; padding: 10px; background: rgba(255,255,255,0.02); border-radius: 10px; margin: 4px 0; }
     .confidence-bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.1); margin-top: 4px; }
     .confidence-fill { height: 8px; border-radius: 4px; }
-    @media (max-width: 768px) {
-        .big-price { font-size: 28px !important; }
-        .row { padding: 6px !important; font-size: 12px !important; }
-        .ticker-bar { font-size: 10px !important; }
-    }
+    .reason-box { background: rgba(255,255,255,0.03); border-radius: 10px; padding: 12px; margin: 4px 0; font-size: 13px; }
 </style>
 """, unsafe_allow_html=True)
 
 STOCKS = [
-    {"ticker":"AEFES.IS","name":"Anadolu Efes"},{"ticker":"AGESA.IS","name":"Agesa Hayat Emeklilik"},
-    {"ticker":"AGHOL.IS","name":"Anadolu Grubu Holding"},{"ticker":"AHGAZ.IS","name":"Ahlatcı Doğal Gaz"},
-    {"ticker":"AKBNK.IS","name":"Akbank"},{"ticker":"AKCNS.IS","name":"Akçansa"},
-    {"ticker":"AKFGY.IS","name":"Akfen GYO"},{"ticker":"AKFYE.IS","name":"Akfen Yenilenebilir Enerji"},
-    {"ticker":"AKSA.IS","name":"Aksa Akrilik"},{"ticker":"AKSEN.IS","name":"Aksa Enerji"},
-    {"ticker":"ALARK.IS","name":"Alarko Holding"},{"ticker":"ALBRK.IS","name":"Albaraka Türk"},
-    {"ticker":"ALFAS.IS","name":"Alfa Solar Enerji"},{"ticker":"ALTNY.IS","name":"Altınay Savunma"},
-    {"ticker":"ANSGR.IS","name":"Anadolu Sigorta"},{"ticker":"ARCLK.IS","name":"Arçelik"},
-    {"ticker":"ARDYZ.IS","name":"Ard Bilişim"},{"ticker":"ASELS.IS","name":"Aselsan"},
-    {"ticker":"ASTOR.IS","name":"Astor Enerji"},{"ticker":"AYDEM.IS","name":"Aydem Enerji"},
-    {"ticker":"AYGAZ.IS","name":"Aygaz"},{"ticker":"BERA.IS","name":"Bera Holding"},
-    {"ticker":"BIMAS.IS","name":"BİM Mağazalar"},{"ticker":"BIOEN.IS","name":"Biotrend Enerji"},
-    {"ticker":"BRSAN.IS","name":"Borusan"},{"ticker":"BRYAT.IS","name":"Borusan Yatırım"},
-    {"ticker":"CANTE.IS","name":"Çan2 Termik"},{"ticker":"CCOLA.IS","name":"Coca-Cola İçecek"},
-    {"ticker":"CIMSA.IS","name":"Çimsa"},{"ticker":"CLEBI.IS","name":"Çelebi"},
-    {"ticker":"CWENE.IS","name":"CW Enerji"},{"ticker":"DOAS.IS","name":"Doğuş Otomotiv"},
-    {"ticker":"DOHOL.IS","name":"Doğan Holding"},{"ticker":"EGEEN.IS","name":"Ege Endüstri"},
-    {"ticker":"EKGYO.IS","name":"Emlak Konut GYO"},{"ticker":"ENERY.IS","name":"Enerya Enerji"},
-    {"ticker":"ENKAI.IS","name":"Enka İnşaat"},{"ticker":"EREGL.IS","name":"Ereğli Demir Çelik"},
-    {"ticker":"EUPWR.IS","name":"Europower Enerji"},{"ticker":"FROTO.IS","name":"Ford Otosan"},
-    {"ticker":"GARAN.IS","name":"Garanti BBVA"},{"ticker":"GUBRF.IS","name":"Gübre Fabrikaları"},
-    {"ticker":"GWIND.IS","name":"Galata Wind"},{"ticker":"HALKB.IS","name":"Halkbank"},
-    {"ticker":"HEKTS.IS","name":"Hektaş"},{"ticker":"ISCTR.IS","name":"İş Bankası C"},
-    {"ticker":"ISGYO.IS","name":"İş GYO"},{"ticker":"ISMEN.IS","name":"İş Yatırım"},
-    {"ticker":"KCHOL.IS","name":"Koç Holding"},{"ticker":"KONTR.IS","name":"Kontrolmatik"},
-    {"ticker":"KRDMD.IS","name":"Kardemir D"},{"ticker":"MAVI.IS","name":"Mavi Giyim"},
-    {"ticker":"MGROS.IS","name":"Migros"},{"ticker":"MIATK.IS","name":"Mia Teknoloji"},
-    {"ticker":"MPARK.IS","name":"MLP Sağlık"},{"ticker":"ODAS.IS","name":"Odaş Elektrik"},
-    {"ticker":"OTKAR.IS","name":"Otokar"},{"ticker":"OYAKC.IS","name":"Oyak Çimento"},
-    {"ticker":"PETKM.IS","name":"Petkim"},{"ticker":"PGSUS.IS","name":"Pegasus"},
-    {"ticker":"REEDR.IS","name":"Reeder Teknoloji"},{"ticker":"SAHOL.IS","name":"Sabancı Holding"},
-    {"ticker":"SASA.IS","name":"Sasa Polyester"},{"ticker":"SDTTR.IS","name":"SDT Uzay Savunma"},
-    {"ticker":"SISE.IS","name":"Şişecam"},{"ticker":"SKBNK.IS","name":"Şekerbank"},
-    {"ticker":"SMRTG.IS","name":"Smart Güneş"},{"ticker":"SOKM.IS","name":"Şok Marketler"},
-    {"ticker":"TAVHL.IS","name":"TAV Havalimanları"},{"ticker":"TCELL.IS","name":"Turkcell"},
-    {"ticker":"THYAO.IS","name":"Türk Hava Yolları"},{"ticker":"TKFEN.IS","name":"Tekfen Holding"},
-    {"ticker":"TOASO.IS","name":"Tofaş"},{"ticker":"TSKB.IS","name":"TSKB"},
-    {"ticker":"TTKOM.IS","name":"Türk Telekom"},{"ticker":"TUPRS.IS","name":"Tüpraş"},
-    {"ticker":"TURSG.IS","name":"Türkiye Sigorta"},{"ticker":"ULKER.IS","name":"Ülker"},
+    {"ticker":"AEFES.IS","name":"Anadolu Efes"},{"ticker":"AGESA.IS","name":"Agesa"},
+    {"ticker":"AKBNK.IS","name":"Akbank"},{"ticker":"AKSA.IS","name":"Aksa"},
+    {"ticker":"AKSEN.IS","name":"Aksa Enerji"},{"ticker":"ALARK.IS","name":"Alarko Holding"},
+    {"ticker":"ALBRK.IS","name":"Albaraka Türk"},{"ticker":"ANSGR.IS","name":"Anadolu Sigorta"},
+    {"ticker":"ARCLK.IS","name":"Arçelik"},{"ticker":"ASELS.IS","name":"Aselsan"},
+    {"ticker":"ASTOR.IS","name":"Astor Enerji"},{"ticker":"AYGAZ.IS","name":"Aygaz"},
+    {"ticker":"BERA.IS","name":"Bera Holding"},{"ticker":"BIMAS.IS","name":"BİM"},
+    {"ticker":"BRSAN.IS","name":"Borusan"},{"ticker":"CCOLA.IS","name":"Coca Cola"},
+    {"ticker":"CIMSA.IS","name":"Çimsa"},{"ticker":"DOAS.IS","name":"Doğuş Otomotiv"},
+    {"ticker":"DOHOL.IS","name":"Doğan Holding"},{"ticker":"EKGYO.IS","name":"Emlak Konut"},
+    {"ticker":"ENKAI.IS","name":"Enka İnşaat"},{"ticker":"EREGL.IS","name":"Ereğli"},
+    {"ticker":"FROTO.IS","name":"Ford Otosan"},{"ticker":"GARAN.IS","name":"Garanti"},
+    {"ticker":"GUBRF.IS","name":"Gübretaş"},{"ticker":"GWIND.IS","name":"Galata Wind"},
+    {"ticker":"HALKB.IS","name":"Halkbank"},{"ticker":"HEKTS.IS","name":"Hektaş"},
+    {"ticker":"ISCTR.IS","name":"İş Bankası C"},{"ticker":"KCHOL.IS","name":"Koç Holding"},
+    {"ticker":"KONTR.IS","name":"Kontrolmatik"},{"ticker":"KRDMD.IS","name":"Kardemir D"},
+    {"ticker":"MAVI.IS","name":"Mavi Giyim"},{"ticker":"MGROS.IS","name":"Migros"},
+    {"ticker":"ODAS.IS","name":"Odaş"},{"ticker":"PETKM.IS","name":"Petkim"},
+    {"ticker":"PGSUS.IS","name":"Pegasus"},{"ticker":"SAHOL.IS","name":"Sabancı Holding"},
+    {"ticker":"SASA.IS","name":"Sasa"},{"ticker":"SISE.IS","name":"Şişecam"},
+    {"ticker":"SOKM.IS","name":"Şok Marketler"},{"ticker":"TAVHL.IS","name":"TAV"},
+    {"ticker":"TCELL.IS","name":"Turkcell"},{"ticker":"THYAO.IS","name":"THY"},
+    {"ticker":"TOASO.IS","name":"Tofaş"},{"ticker":"TTKOM.IS","name":"Türk Telekom"},
+    {"ticker":"TUPRS.IS","name":"Tüpraş"},{"ticker":"ULKER.IS","name":"Ülker"},
     {"ticker":"VAKBN.IS","name":"Vakıfbank"},{"ticker":"VESTL.IS","name":"Vestel"},
     {"ticker":"YKBNK.IS","name":"Yapı Kredi"},{"ticker":"ZOREN.IS","name":"Zorlu Enerji"},
-    {"ticker":"AFYON.IS","name":"Afyon Çimento"},{"ticker":"AKGRT.IS","name":"Aksigorta"},
+        {"ticker":"AFYON.IS","name":"Afyon Çimento"},{"ticker":"AKGRT.IS","name":"Aksigorta"},
     {"ticker":"ALGYO.IS","name":"Alarko GYO"},{"ticker":"ALKIM.IS","name":"Alkim Kimya"},
-    {"ticker":"ARENA.IS","name":"Arena Bilgisayar"},{"ticker":"BANVT.IS","name":"Banvit"},
+    {"ticker":"ALTNY.IS","name":"Altınay Savunma"},{"ticker":"ARENA.IS","name":"Arena Bilgisayar"},
+    {"ticker":"ARDYZ.IS","name":"Ard Bilişim"},{"ticker":"BANVT.IS","name":"Banvit"},
     {"ticker":"BEYAZ.IS","name":"Beyaz Filo"},{"ticker":"BIZIM.IS","name":"Bizim Toptan"},
-    {"ticker":"BOSSA.IS","name":"Bossa"},{"ticker":"BRISA.IS","name":"Brisa"},
+    {"ticker":"BIOEN.IS","name":"Biotrend Enerji"},{"ticker":"BOSSA.IS","name":"Bossa"},
+    {"ticker":"BRISA.IS","name":"Brisa"},{"ticker":"BRYAT.IS","name":"Borusan Yatırım"},
     {"ticker":"BTCIM.IS","name":"Batıçim"},{"ticker":"BUCIM.IS","name":"Bursa Çimento"},
-    {"ticker":"CEMTS.IS","name":"Çemtaş"},{"ticker":"DARDL.IS","name":"Dardanel"},
-    {"ticker":"DESA.IS","name":"Desa Deri"},{"ticker":"DEVA.IS","name":"Deva Holding"},
-    {"ticker":"DYOBY.IS","name":"Dyo Boya"},{"ticker":"EDATA.IS","name":"E-Data Teknoloji"},
-    {"ticker":"EFOR.IS","name":"Efor Çay"},{"ticker":"EKSUN.IS","name":"Eksun Gıda"},
-    {"ticker":"FENER.IS","name":"Fenerbahçe"},{"ticker":"FMIZP.IS","name":"Federal-Mogul Piston"},
+    {"ticker":"CANTE.IS","name":"Çan2 Termik"},{"ticker":"CEMTS.IS","name":"Çemtaş"},
+    {"ticker":"CLEBI.IS","name":"Çelebi"},{"ticker":"CWENE.IS","name":"CW Enerji"},
+    {"ticker":"DARDL.IS","name":"Dardanel"},{"ticker":"DESA.IS","name":"Desa Deri"},
+    {"ticker":"DEVA.IS","name":"Deva Holding"},{"ticker":"DYOBY.IS","name":"Dyo Boya"},
+    {"ticker":"EDATA.IS","name":"E-Data"},{"ticker":"EFOR.IS","name":"Efor Çay"},
+    {"ticker":"EGEEN.IS","name":"Ege Endüstri"},{"ticker":"EKSUN.IS","name":"Eksun Gıda"},
+    {"ticker":"ENERY.IS","name":"Enerya"},{"ticker":"EUPWR.IS","name":"Europower"},
+    {"ticker":"FENER.IS","name":"Fenerbahçe"},{"ticker":"FMIZP.IS","name":"Federal-Mogul"},
     {"ticker":"FORMT.IS","name":"Formet Metal"},{"ticker":"GENIL.IS","name":"Gen İlaç"},
-    {"ticker":"GLYHO.IS","name":"Global Yatırım Holding"},{"ticker":"GSDHO.IS","name":"GSD Holding"},
+    {"ticker":"GLYHO.IS","name":"Global Yatırım"},{"ticker":"GSDHO.IS","name":"GSD Holding"},
     {"ticker":"HTTBT.IS","name":"Hitit Bilgisayar"},{"ticker":"INDES.IS","name":"İndeks Bilgisayar"},
-    {"ticker":"INFO.IS","name":"İnfo Yatırım"},{"ticker":"INVEO.IS","name":"Inveo Yatırım"},
-    {"ticker":"IPEKE.IS","name":"İpek Enerji"},{"ticker":"ISKPL.IS","name":"Işık Plastik"},
+    {"ticker":"INFO.IS","name":"İnfo Yatırım"},{"ticker":"INVEO.IS","name":"Inveo"},
+    {"ticker":"IPEKE.IS","name":"İpek Enerji"},{"ticker":"ISGYO.IS","name":"İş GYO"},
+    {"ticker":"ISKPL.IS","name":"Işık Plastik"},{"ticker":"ISMEN.IS","name":"İş Yatırım"},
     {"ticker":"JANTS.IS","name":"Jantsa"},{"ticker":"KARSN.IS","name":"Karsan"},
     {"ticker":"KARTN.IS","name":"Kartonsan"},{"ticker":"KERVT.IS","name":"Kerevitaş"},
-    {"ticker":"KLMSN.IS","name":"Klimasan"},{"ticker":"KNFRT.IS","name":"Konfrut Gıda"},
-    {"ticker":"KUYAS.IS","name":"Kuyaş Yatırım"},{"ticker":"LKMNH.IS","name":"Lokman Hekim"},
-    {"ticker":"MARTI.IS","name":"Martı Otel"},{"ticker":"MEGAP.IS","name":"Megap Polietilen"},
-    {"ticker":"MNDRS.IS","name":"Menderes Tekstil"},{"ticker":"NETAS.IS","name":"Netaş"},
+    {"ticker":"KLMSN.IS","name":"Klimasan"},{"ticker":"KNFRT.IS","name":"Konfrut"},
+    {"ticker":"KUYAS.IS","name":"Kuyaş"},{"ticker":"LKMNH.IS","name":"Lokman Hekim"},
+    {"ticker":"MARTI.IS","name":"Martı Otel"},{"ticker":"MEGAP.IS","name":"Megap"},
+    {"ticker":"MIATK.IS","name":"Mia Teknoloji"},{"ticker":"MNDRS.IS","name":"Menderes"},
+    {"ticker":"MPARK.IS","name":"MLP Sağlık"},{"ticker":"NETAS.IS","name":"Netaş"},
     {"ticker":"NUHCM.IS","name":"Nuh Çimento"},{"ticker":"ORGE.IS","name":"Orge Enerji"},
-    {"ticker":"OSTIM.IS","name":"Ostim Endüstri"},{"ticker":"PAPIL.IS","name":"Papilon Savunma"},
+    {"ticker":"OSTIM.IS","name":"Ostim"},{"ticker":"OTKAR.IS","name":"Otokar"},
+    {"ticker":"OYAKC.IS","name":"Oyak Çimento"},{"ticker":"PAPIL.IS","name":"Papilon Savunma"},
     {"ticker":"PARSN.IS","name":"Parsan"},{"ticker":"PASEU.IS","name":"Pasifik Eurasia"},
     {"ticker":"PSGYO.IS","name":"Pasifik GYO"},{"ticker":"QUAGR.IS","name":"Qua Granite"},
-    {"ticker":"RALYH.IS","name":"Ral Yatırım Holding"},{"ticker":"RTALB.IS","name":"RTA Laboratuvar"},
-    {"ticker":"SELEC.IS","name":"Selçuk Ecza"},{"ticker":"TABGD.IS","name":"Tab Gıda"},
-    {"ticker":"TMSN.IS","name":"Tümosan"},{"ticker":"TRGYO.IS","name":"Torunlar GYO"},
+    {"ticker":"RALYH.IS","name":"Ral Yatırım"},{"ticker":"REEDR.IS","name":"Reeder"},
+    {"ticker":"RTALB.IS","name":"RTA Laboratuvar"},{"ticker":"SDTTR.IS","name":"SDT Uzay"},
+    {"ticker":"SELEC.IS","name":"Selçuk Ecza"},{"ticker":"SKBNK.IS","name":"Şekerbank"},
+    {"ticker":"SMRTG.IS","name":"Smart Güneş"},{"ticker":"TABGD.IS","name":"Tab Gıda"},
+    {"ticker":"TKFEN.IS","name":"Tekfen Holding"},{"ticker":"TMSN.IS","name":"Tümosan"},
+    {"ticker":"TRGYO.IS","name":"Torunlar GYO"},{"ticker":"TSKB.IS","name":"TSKB"},
     {"ticker":"TTRAK.IS","name":"Türk Traktör"},{"ticker":"TUKAS.IS","name":"Tukaş"},
-    {"ticker":"VESBE.IS","name":"Vestel Beyaz Eşya"},{"ticker":"YATAS.IS","name":"Yataş"},
-    {"ticker":"YEOTK.IS","name":"Yeo Teknoloji"},{"ticker":"YYAPI.IS","name":"Yeşil Yapı"},
+    {"ticker":"TURSG.IS","name":"Türkiye Sigorta"},{"ticker":"VESBE.IS","name":"Vestel Beyaz"},
+    {"ticker":"YATAS.IS","name":"Yataş"},{"ticker":"YEOTK.IS","name":"Yeo Teknoloji"},
+    {"ticker":"YYAPI.IS","name":"Yeşil Yapı"},
 ]
 
-SECTOR_FK = {"Bankacılık":6,"Sigorta":8,"Holding":7,"Ulaştırma":10,"Otomotiv":9,"Perakende":14,"Gıda":13,"İletişim":11,"Enerji":12,"Petrol":8,"Kimya":12,"Metal":7,"Savunma":20,"Gayrimenkul":8,"Day.Tüketim":10,"Maden":10,"İnşaat":9,"Çimento":7,"Sağlık":15,"Teknoloji":18,"Finans":9,"Mobilya":8,"Medya":6,"Ambalaj":8,"Tekstil":7,"Turizm":15}
-SECTOR_PB = {"Bankacılık":0.8,"Sigorta":1.2,"Holding":0.7,"Ulaştırma":1.5,"Otomotiv":2.0,"Perakende":3.0,"Gıda":2.2,"İletişim":1.6,"Enerji":1.4,"Petrol":1.8,"Kimya":2.0,"Metal":0.9,"Savunma":5.0,"Gayrimenkul":0.6,"Day.Tüketim":1.8,"Maden":1.5,"İnşaat":1.2,"Çimento":0.9,"Sağlık":3.5,"Teknoloji":4.0,"Finans":1.2,"Mobilya":1.1,"Medya":0.5,"Ambalaj":1.0,"Tekstil":0.8,"Turizm":2.0}
-
-def get_sector(ticker):
-    for s in STOCKS:
-        if s["ticker"] == ticker + ".IS" or s["ticker"] == ticker:
-            return s.get("sector", "Diğer")
-    return "Diğer"
-
-st.markdown(f'<div class="ticker-bar">● CANLI | {len(STOCKS)} HİSSE | {datetime.now().strftime("%d.%m.%Y %H:%M")} | GÜVENİLİR v10</div>', unsafe_allow_html=True)
+st.markdown(f'<div class="ticker-bar">● CANLI | {len(STOCKS)} HİSSE | {datetime.now().strftime("%d.%m.%Y %H:%M")} | v13</div>', unsafe_allow_html=True)
 st.title("📊 BIST AI ANALYZER PRO")
-st.caption("Gerçek Fiyat • RSI • MACD • Bollinger • Camarilla • Sektör Bazlı Değerleme • Neden-Sonuç • Risk Yönetimi")
 
+# ========== MAKRO EKONOMİ (ÜST BANT) ==========
+st.markdown("---")
+st.subheader("🌍 MAKRO EKONOMİK GÖSTERGELER")
+try:
+    usd_data = yf.download("USDTRY=X", period="5d", progress=False)
+    bist_data = yf.download("XU100.IS", period="5d", progress=False)
+    gold_data = yf.download("GC=F", period="5d", progress=False)
+    oil_data = yf.download("BZ=F", period="5d", progress=False)
+    
+    mc1, mc2, mc3, mc4, mc5 = st.columns(5)
+    
+    if not usd_data.empty:
+        usd_now = float(usd_data["Close"].iloc[-1])
+        usd_prev = float(usd_data["Close"].iloc[0])
+        usd_chg = ((usd_now - usd_prev) / usd_prev) * 100
+        mc1.metric("💵 USD/TRY", f"{usd_now:.2f}₺", delta=f"%{usd_chg:.2f}")
+    else: mc1.metric("💵 USD/TRY", "Veri yok")
+    
+    if not bist_data.empty:
+        bist_now = float(bist_data["Close"].iloc[-1])
+        bist_prev = float(bist_data["Close"].iloc[0])
+        bist_chg = ((bist_now - bist_prev) / bist_prev) * 100
+        mc2.metric("📊 BIST 100", f"{bist_now:,.0f}", delta=f"%{bist_chg:.2f}")
+    else: mc2.metric("📊 BIST 100", "Veri yok")
+    
+    if not gold_data.empty:
+        gold_now = float(gold_data["Close"].iloc[-1])
+        mc3.metric("🪙 Altın (Ons)", f"${gold_now:,.0f}")
+    else: mc3.metric("🪙 Altın", "Veri yok")
+    
+    if not oil_data.empty:
+        oil_now = float(oil_data["Close"].iloc[-1])
+        mc4.metric("🛢️ Brent Petrol", f"${oil_now:.1f}")
+    else: mc4.metric("🛢️ Brent", "Veri yok")
+    
+    if not usd_data.empty:
+        eur = usd_now * 1.08
+        mc5.metric("💶 EUR/TRY", f"{eur:.2f}₺")
+    else: mc5.metric("💶 EUR/TRY", "Veri yok")
+except Exception as e:
+    st.warning(f"Makro veriler çekilemedi: {e}")
+
+# ========== BIST 100 DETAYLI ANALİZ ==========
+st.markdown("---")
+st.subheader("📈 BIST 100 DETAYLI ENDEKS ANALİZİ")
+try:
+    bist = yf.download("XU100.IS", period="1mo", progress=False)
+    if not bist.empty and len(bist) >= 5:
+        close = bist["Close"]
+        current = float(close.iloc[-1])
+        week_ago = float(close.iloc[-5]) if len(close) >= 5 else current
+        month_ago = float(close.iloc[0])
+        
+        chg_1d = ((current - float(close.iloc[-2])) / float(close.iloc[-2])) * 100 if len(close) >= 2 else 0
+        chg_1w = ((current - week_ago) / week_ago) * 100
+        chg_1m = ((current - month_ago) / month_ago) * 100
+        
+        high_1m = float(bist["High"].max())
+        low_1m = float(bist["Low"].min())
+        avg_vol = float(bist["Volume"].mean())
+        
+        # Trend belirleme
+        sma5 = close.rolling(5).mean().iloc[-1]
+        sma10 = close.rolling(10).mean().iloc[-1]
+        sma20 = close.rolling(20).mean().iloc[-1] if len(close) >= 20 else sma10
+        
+        if current > sma5 > sma10 > sma20: bist_trend = "🚀 GÜÇLÜ YÜKSELİŞ"
+        elif current > sma10: bist_trend = "📈 YÜKSELİŞ"
+        elif current < sma5 < sma10 < sma20: bist_trend = "🔻 GÜÇLÜ DÜŞÜŞ"
+        elif current < sma10: bist_trend = "📉 DÜŞÜŞ"
+        else: bist_trend = "➡️ YATAY"
+        
+        # RSI hesapla
+        delta = close.diff()
+        gain = delta.clip(lower=0).rolling(14).mean()
+        loss = (-delta.clip(upper=0)).rolling(14).mean()
+        rs = (gain / loss.replace(0,1)).iloc[-1]
+        bist_rsi = 100 - (100/(1+rs))
+        
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("BIST 100", f"{current:,.0f}", delta=f"%{chg_1d:.2f} (günlük)")
+        c2.markdown(f"### {bist_trend}")
+        c3.metric("RSI (14)", f"{bist_rsi:.0f}")
+        c4.metric("Ort. Hacim", f"{avg_vol:,.0f}")
+        
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Haftalık", f"%{chg_1w:.2f}")
+        c2.metric("Aylık", f"%{chg_1m:.2f}")
+        c3.metric("1A En Yüksek", f"{high_1m:,.0f}")
+        c4.metric("1A En Düşük", f"{low_1m:,.0f}")
+        
+        # Yorum
+        if bist_rsi < 30: st.success("📊 BIST 100 aşırı satım bölgesinde. Tepki yükselişi beklenebilir.")
+        elif bist_rsi > 70: st.warning("📊 BIST 100 aşırı alım bölgesinde. Düzeltme beklenebilir.")
+        elif "YÜKSELİŞ" in bist_trend: st.success(f"📊 Piyasa {bist_trend} trendinde. Alım fırsatları değerlendirilebilir.")
+        elif "DÜŞÜŞ" in bist_trend: st.error(f"📊 Piyasa {bist_trend} trendinde. Temkinli olunmalı.")
+        else: st.info("📊 Piyasa yatay seyrediyor. Hisse bazlı seçici olunmalı.")
+    else:
+        st.warning("BIST 100 verisi çekilemedi.")
+except Exception as e:
+    st.warning(f"BIST 100 analizi yapılamadı: {e}")
+
+# ========== TÜM HİSSELERİ ANALİZ ==========
+st.markdown("---")
 if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
     results = []
     progress = st.progress(0)
@@ -139,14 +224,14 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
             change = info.get("regularMarketChangePercent", 0) or 0
             high = info.get("dayHigh", price*1.02)
             low = info.get("dayLow", price*0.98)
-            volume = info.get("volume", 0) or info.get("regularMarketVolume", 0) or 0
-            avg_volume = info.get("averageVolume", 0) or 0
+            volume = info.get("volume", 0) or 0
+            avg_volume = info.get("averageVolume", 0) or 1
             
             if price <= 0: continue
             
             rsi_val, macd_signal, trend = 50.0, "nötr", "YATAY"
-            bb_signal, bb_position, bb_width = "Normal", 50, 5
-            cam, cam_signal = {}, "⚪ Hesaplanamadı"
+            bb_signal, cam_signal = "Normal", "⚪ Hesaplanamadı"
+            cam = {}
             
             if not hist.empty and len(hist) >= 26:
                 close = hist["Close"]
@@ -160,103 +245,68 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
                 ema26 = close.ewm(span=26).mean()
                 macd = ema12 - ema26
                 signal_line = macd.ewm(span=9).mean()
-                macd_signal = "yukarı kesiş ✅" if macd.iloc[-1] > signal_line.iloc[-1] else "aşağı kesiş ❌"
+                macd_signal = "yukarı ✅" if macd.iloc[-1] > signal_line.iloc[-1] else "aşağı ❌"
                 
-                # BOLLINGER
-                sma20_bb = close.rolling(20).mean()
+                # Bollinger
+                sma20 = close.rolling(20).mean()
                 std20 = close.rolling(20).std()
-                bb_upper = sma20_bb + 2*std20
-                bb_lower = sma20_bb - 2*std20
-                bb_position = ((price - bb_lower.iloc[-1]) / max(bb_upper.iloc[-1] - bb_lower.iloc[-1], 0.01) * 100)
-                bb_width = ((bb_upper.iloc[-1] - bb_lower.iloc[-1]) / max(sma20_bb.iloc[-1], 0.01) * 100)
-                
-                if bb_position > 80: bb_signal = "Üst bant (aşırı alım)"
-                elif bb_position < 20: bb_signal = "Alt bant (aşırı satım)"
-                elif bb_width < 5: bb_signal = "Sıkışma (büyük hareket yakın)"
+                bb_upper = sma20 + 2*std20
+                bb_lower = sma20 - 2*std20
+                bb_pos = ((price - bb_lower.iloc[-1]) / max(bb_upper.iloc[-1] - bb_lower.iloc[-1], 0.01) * 100)
+                if bb_pos > 80: bb_signal = "Üst bant (aşırı alım)"
+                elif bb_pos < 20: bb_signal = "Alt bant (aşırı satım)"
                 else: bb_signal = "Normal"
                 
-                # CAMARILLA
-                prev_high = hist["High"].iloc[-2] if len(hist) >= 2 else price
-                prev_low = hist["Low"].iloc[-2] if len(hist) >= 2 else price
-                prev_close = hist["Close"].iloc[-2] if len(hist) >= 2 else price
-                diff = prev_high - prev_low
+                # Camarilla
+                ph, pl, pc = hist["High"].iloc[-2], hist["Low"].iloc[-2], hist["Close"].iloc[-2]
+                d = ph - pl
+                cam = {"R3": round(pc + d*1.25, 2), "R2": round(pc + d*1.1666, 2), "R1": round(pc + d*1.0833, 2),
+                       "S1": round(pc - d*1.0833, 2), "S2": round(pc - d*1.1666, 2), "S3": round(pc - d*1.25, 2),
+                       "Pivot": round((ph+pl+2*pc)/4, 2)}
+                if price <= cam.get("S3", price): cam_signal = "🟢 S3 AL FIRSATI"
+                elif price >= cam.get("R3", price): cam_signal = "🔴 R3 SAT FIRSATI"
+                else: cam_signal = "⚪ Normal"
                 
-                cam = {
-                    "R4": round(prev_close + diff * 1.5000, 2),
-                    "R3": round(prev_close + diff * 1.2500, 2),
-                    "R2": round(prev_close + diff * 1.1666, 2),
-                    "R1": round(prev_close + diff * 1.0833, 2),
-                    "Pivot": round((prev_high + prev_low + 2*prev_close) / 4, 2),
-                    "S1": round(prev_close - diff * 1.0833, 2),
-                    "S2": round(prev_close - diff * 1.1666, 2),
-                    "S3": round(prev_close - diff * 1.2500, 2),
-                    "S4": round(prev_close - diff * 1.5000, 2),
-                }
-                
-                if price <= cam["S3"]: cam_signal = "🟢 S3 desteğinde - AL FIRSATI"
-                elif price <= cam["S2"]: cam_signal = "🟡 S2'ye yakın - İzle"
-                elif price >= cam["R3"]: cam_signal = "🔴 R3 direncinde - SAT FIRSATI"
-                elif price >= cam["R2"]: cam_signal = "🟠 R2'ye yakın - İzle"
-                else: cam_signal = "⚪ Normal aralıkta"
-                
-                sma20 = close.rolling(20).mean().iloc[-1]
-                sma50 = close.rolling(50).mean().iloc[-1] if len(close)>=50 else sma20
-                if price > sma20 > sma50: trend = "GÜÇLÜ YÜKSELİŞ"
-                elif price > sma20: trend = "YÜKSELİŞ"
-                elif price < sma20 < sma50: trend = "GÜÇLÜ DÜŞÜŞ"
-                elif price < sma20: trend = "DÜŞÜŞ"
-                else: trend = "YATAY"
+                sma20_t = close.rolling(20).mean().iloc[-1]
+                sma50_t = close.rolling(50).mean().iloc[-1] if len(close)>=50 else sma20_t
+                if price > sma20_t > sma50_t: trend = "GÜÇLÜ YÜKSELİŞ"
+                elif price > sma20_t: trend = "YÜKSELİŞ"
+                elif price < sma20_t < sma50_t: trend = "GÜÇLÜ DÜŞÜŞ"
+                else: trend = "DÜŞÜŞ" if price < sma20_t else "YATAY"
             
-            volume_ratio = (volume / max(avg_volume, 1) * 100)
-            whale = "🐋 ANORMAL" if volume_ratio > 200 else "📊 YÜKSEK" if volume_ratio > 150 else "Normal"
+            vol_ratio = (volume / avg_volume * 100) if avg_volume > 0 else 100
+            whale = "🐋 ANORMAL" if vol_ratio > 200 else "📊 YÜKSEK" if vol_ratio > 150 else "Normal"
             
-            sector = get_sector(s["ticker"].replace(".IS",""))
-            sector_fk = SECTOR_FK.get(sector, 10)
-            sector_pb = SECTOR_PB.get(sector, 1.5)
             pe = info.get("forwardPE", 0) or info.get("trailingPE", 0) or 0
             pb = info.get("priceToBook", 0) or 0
             
             reasons = []
             confidence = 50
             
-            if rsi_val < 30: confidence += 15; reasons.append("✅ RSI aşırı satım (dip fırsatı)")
-            elif rsi_val < 40: confidence += 8; reasons.append("✅ RSI düşük bölgede")
-            elif rsi_val > 70: confidence -= 12; reasons.append("⚠️ RSI aşırı alım (düzeltme riski)")
-            elif rsi_val > 60: confidence -= 4; reasons.append("⚠️ RSI yüksek bölgede")
+            if rsi_val < 30: confidence += 15; reasons.append(("✅", f"RSI aşırı satım ({rsi_val:.0f}) - Dip alım fırsatı olabilir"))
+            elif rsi_val < 40: confidence += 8; reasons.append(("✅", f"RSI düşük bölgede ({rsi_val:.0f}) - Yükseliş potansiyeli var"))
+            elif rsi_val > 70: confidence -= 12; reasons.append(("⚠️", f"RSI aşırı alım ({rsi_val:.0f}) - Düzeltme riski yüksek"))
+            elif rsi_val > 60: confidence -= 4; reasons.append(("⚠️", f"RSI yüksek ({rsi_val:.0f}) - Kısa vadede yorulabilir"))
             
-            if "yukarı" in macd_signal: confidence += 10; reasons.append("✅ MACD yukarı kesti")
-            elif "aşağı" in macd_signal: confidence -= 8; reasons.append("⚠️ MACD aşağı kesti")
+            if "yukarı" in macd_signal: confidence += 10; reasons.append(("✅", "MACD yukarı kesiş - Alım sinyali"))
+            elif "aşağı" in macd_signal: confidence -= 8; reasons.append(("⚠️", "MACD aşağı kesiş - Satış sinyali"))
             
-            if trend == "GÜÇLÜ YÜKSELİŞ": confidence += 12; reasons.append("✅ Güçlü yükseliş trendi")
-            elif trend == "YÜKSELİŞ": confidence += 6; reasons.append("✅ Yükseliş trendi")
-            elif trend == "GÜÇLÜ DÜŞÜŞ": confidence -= 15; reasons.append("⚠️ Güçlü düşüş trendi")
-            elif trend == "DÜŞÜŞ": confidence -= 8; reasons.append("⚠️ Düşüş trendi")
+            if trend == "GÜÇLÜ YÜKSELİŞ": confidence += 12; reasons.append(("✅", "Güçlü yükseliş trendi - Trend dostunuz"))
+            elif trend == "YÜKSELİŞ": confidence += 6; reasons.append(("✅", "Yükseliş trendi mevcut"))
+            elif trend == "GÜÇLÜ DÜŞÜŞ": confidence -= 15; reasons.append(("⚠️", "Güçlü düşüş trendi - Bıçak tutmayın"))
+            elif trend == "DÜŞÜŞ": confidence -= 8; reasons.append(("⚠️", "Düşüş trendi - Temkinli olun"))
             
-            if change > 3: confidence += 10; reasons.append("✅ Güçlü günlük yükseliş")
-            elif change < -3: confidence -= 12; reasons.append("⚠️ Sert düşüş")
-            elif change < -1: confidence -= 5
+            if change > 3: confidence += 10; reasons.append(("✅", f"Güçlü günlük yükseliş (+%{change:.1f}) - Momentum var"))
+            elif change < -3: confidence -= 12; reasons.append(("⚠️", f"Sert günlük düşüş (%{change:.1f}) - Panik satış olabilir"))
             
-            if volume_ratio > 150: confidence += 8; reasons.append("✅ Yüksek hacim (ilgi var)")
-            elif volume_ratio < 50: confidence -= 5; reasons.append("⚠️ Düşük hacim")
+            if vol_ratio > 150: confidence += 8; reasons.append(("✅", f"Hacim ortalamanın %{vol_ratio:.0f} üstünde - İlgi var"))
+            elif vol_ratio < 50: confidence -= 5; reasons.append(("⚠️", "Hacim düşük - İlgisizlik"))
             
-            # Bollinger
-            if bb_position > 80: confidence -= 8; reasons.append("⚠️ Bollinger üst bant (aşırı alım)")
-            elif bb_position < 20: confidence += 10; reasons.append("✅ Bollinger alt bant (aşırı satım fırsatı)")
-            elif bb_width < 5: confidence += 5; reasons.append("✅ Bollinger sıkışması (büyük hareket yakın)")
+            if bb_signal == "Alt bant (aşırı satım)": confidence += 10; reasons.append(("✅", "Bollinger alt bantta - Tepki yükselişi beklenebilir"))
+            elif bb_signal == "Üst bant (aşırı alım)": confidence -= 8; reasons.append(("⚠️", "Bollinger üst bantta - Geri çekilme olabilir"))
             
-            # Camarilla
-            if price <= cam.get("S3", price): confidence += 12; reasons.append(f"✅ Camarilla S3 desteğinde (dip alım)")
-            elif price <= cam.get("S2", price): confidence += 6; reasons.append(f"✅ Camarilla S2'ye yakın")
-            elif price >= cam.get("R3", price): confidence -= 10; reasons.append(f"⚠️ Camarilla R3 direncinde (satış)")
-            elif price >= cam.get("R2", price): confidence -= 5; reasons.append(f"⚠️ Camarilla R2'ye yakın")
-            
-            if pe > 0 and sector_fk > 0:
-                if pe < sector_fk * 0.7: confidence += 10; reasons.append(f"✅ F/K sektör altında ({pe:.1f} < {sector_fk})")
-                elif pe > sector_fk * 1.5: confidence -= 8; reasons.append(f"⚠️ F/K sektör üstünde ({pe:.1f} > {sector_fk})")
-            
-            if pb > 0 and sector_pb > 0:
-                if pb < sector_pb * 0.7: confidence += 8; reasons.append(f"✅ PD/DD sektör altında")
-                elif pb > sector_pb * 1.5: confidence -= 5; reasons.append(f"⚠️ PD/DD sektör üstünde")
+            if "AL" in cam_signal: confidence += 12; reasons.append(("✅", f"Camarilla: {cam_signal} - Dip seviyesi"))
+            elif "SAT" in cam_signal: confidence -= 10; reasons.append(("⚠️", f"Camarilla: {cam_signal} - Tepe seviyesi"))
             
             confidence = min(100, max(5, int(confidence)))
             
@@ -266,25 +316,22 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
             elif confidence >= 25: sig, sclass = "BEKLE", "badge-yellow"
             else: sig, sclass = "SAT", "badge-red"
             
-            volatility = close.pct_change().std() * np.sqrt(252) * 100 if not hist.empty else 25
+            vol_calc = close.pct_change().std() * np.sqrt(252) * 100 if not hist.empty else 25
             target = round(high * 1.02, 2)
             stop = round(low * 0.98, 2)
-            gain_pct = round(((target-price)/max(price,0.01))*100, 2)
-            loss_pct = round(((price-stop)/max(price,0.01))*100, 2)
+            gain = round(((target-price)/max(price,0.01))*100, 2)
+            loss = round(((price-stop)/max(price,0.01))*100, 2)
             pos_pct = 15 if confidence >= 70 else 10 if confidence >= 55 else 5 if confidence >= 40 else 0
             
             results.append({
-                "ticker": s["ticker"].replace(".IS",""), "name": s["name"], "sector": sector,
+                "ticker": s["ticker"].replace(".IS",""), "name": s["name"],
                 "price": price, "change": change, "confidence": confidence,
                 "signal": sig, "sclass": sclass,
                 "rsi": round(rsi_val,1), "macd": macd_signal, "trend": trend,
-                "bb_signal": bb_signal, "bb_position": round(bb_position,1), "bb_width": round(bb_width,1),
-                "cam": cam, "cam_signal": cam_signal,
-                "volume_ratio": round(volume_ratio,1), "whale": whale,
-                "pe": round(pe,1) if pe else 0, "pb": round(pb,2) if pb else 0,
-                "sector_fk": sector_fk, "sector_pb": sector_pb,
-                "target": target, "stop": stop, "gain": gain_pct, "loss": loss_pct,
-                "volatility": round(volatility,1), "pos_pct": pos_pct, "reasons": reasons,
+                "bb_signal": bb_signal, "cam_signal": cam_signal, "cam": cam,
+                "vol_ratio": round(vol_ratio,1), "whale": whale,
+                "target": target, "stop": stop, "gain": gain, "loss": loss,
+                "volatility": round(vol_calc,1), "pos_pct": pos_pct, "reasons": reasons,
             })
         except: pass
     
@@ -292,6 +339,36 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
     status.empty(); progress.empty()
     st.success(f"✅ {len(results)} hisse analiz edildi!")
     
+    # ========== GÜNLÜK ÖNERİLER (SEBEPLİ) ==========
+    st.markdown("---")
+    st.subheader("⚡ GÜNLÜK KISA VADE ÖNERİLER (Sebepli)")
+    short = [r for r in results if r['change'] > 0 and r['rsi'] < 65 and r['vol_ratio'] > 80][:6]
+    if short:
+        for r in short:
+            ch = f"+%{r['change']:.1f}" if r['change']>=0 else f"%{r['change']:.1f}"
+            ch_c = "#00ff88" if r['change']>=0 else "#ff4444"
+            conf_c = "#00ff88" if r['confidence']>=70 else "#ffaa00" if r['confidence']>=40 else "#ff4444"
+            
+            st.markdown(f"""
+            <div class="row">
+                <div><b>{r['ticker']}</b> <small>{r['name']}</small> | <span style="color:{ch_c};">{ch}</span> | <span style="color:{conf_c};">Güven: %{r['confidence']:.0f}</span> <span class="{r['sclass']}">{r['signal']}</span></div>
+                <div style="text-align:right;"><b>{r['price']:.2f}₺</b></div>
+            </div>
+            """, unsafe_allow_html=True)
+            
+            with st.expander(f"📋 {r['ticker']} - Neden?"):
+                for icon, reason in r["reasons"][:5]:
+                    st.markdown(f"<div class='reason-box'>{icon} {reason}</div>", unsafe_allow_html=True)
+                c1, c2, c3 = st.columns(3)
+                c1.metric("🎯 Hedef", f"{r['target']:.2f}₺", delta=f"+%{r['gain']:.1f}")
+                c2.metric("🛑 Stop", f"{r['stop']:.2f}₺", delta=f"-%{r['loss']:.1f}", delta_color="inverse")
+                c3.metric("💰 Pozisyon", f"%{r['pos_pct']}")
+    else:
+        st.info("Şu an kısa vade için uygun hisse bulunamadı.")
+    
+    # ========== TÜM HİSSELER SIRALI ==========
+    st.markdown("---")
+    st.subheader(f"📊 Tüm Hisseler Güven Skoru ({len(results)} hisse)")
     for r in results:
         ch = f"+%{r['change']:.1f}" if r['change']>=0 else f"%{r['change']:.1f}"
         ch_c = "#00ff88" if r['change']>=0 else "#ff4444"
@@ -299,148 +376,14 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
         
         st.markdown(f"""
         <div class="row">
-            <div><b>{r['ticker']}</b> <small>{r['name']}</small><br><small style="color:#888;">{r['sector']} • RSI:{r['rsi']:.0f} • {r['trend']} • {r['whale']}</small></div>
-            <div style="text-align:right;"><span style="font-size:18px;font-weight:700;">{r['price']:.2f}₺</span><small style="color:{ch_c};">{ch}</small><br><span style="font-size:16px;font-weight:900;color:{conf_c};">Güven: %{r['confidence']:.0f}</span><span class="{r['sclass']}" style="margin-left:6px;">{r['signal']}</span></div>
+            <div><b>{r['ticker']}</b> <small>{r['name']}</small><br><small style="color:#888;">RSI:{r['rsi']:.0f} • {r['trend']} • {r['whale']} • BB:{r['bb_signal']} • Cam:{r['cam_signal']}</small></div>
+            <div style="text-align:right;"><span style="font-size:18px;font-weight:700;">{r['price']:.2f}₺</span><small style="color:{ch_c};">{ch}</small><br><span style="font-size:16px;font-weight:900;color:{conf_c};">%{r['confidence']:.0f}</span><span class="{r['sclass']}" style="margin-left:6px;">{r['signal']}</span></div>
         </div>
         <div class="confidence-bar"><div class="confidence-fill" style="width:{r['confidence']}%; background:{conf_c};"></div></div>
         """, unsafe_allow_html=True)
-        
-        with st.expander(f"📋 {r['ticker']} - NEDEN %{r['confidence']:.0f}?"):
-            st.subheader("🔍 Neden Bu Skor?")
-            for reason in r["reasons"]: st.markdown(f"- {reason}")
-            st.markdown("---")
-            
-            col1, col2, col3, col4 = st.columns(4)
-            col1.metric("RSI(14)", f"{r['rsi']:.0f}")
-            col2.metric("MACD", r['macd'])
-            col3.metric("Trend", r['trend'])
-            col4.metric("Volatilite", f"%{r['volatility']:.1f}")
-            
-            # Bollinger + Camarilla
-            st.markdown("---")
-            st.subheader("📊 Bollinger & Camarilla Seviyeleri")
-            col1, col2 = st.columns(2)
-            with col1:
-                st.metric("Bollinger", r.get('bb_signal','N/A'), delta=f"Pozisyon: %{r.get('bb_position',50):.0f}")
-                st.caption(f"Bant genişliği: %{r.get('bb_width', 0):.1f}")
-            with col2:
-                st.metric("Camarilla", r.get('cam_signal','N/A'))
-            
-            cam = r.get('cam', {})
-            if cam:
-                st.markdown("**🎯 Camarilla Seviyeleri (Bugün İçin):**")
-                cols = st.columns(9)
-                seviyeler = [("R4",cam.get('R4',0),"#ff0000"),("R3",cam.get('R3',0),"#ff4444"),("R2",cam.get('R2',0),"#ff8888"),("R1",cam.get('R1',0),"#ffaaaa"),("P",cam.get('Pivot',0),"#ffffff"),("S1",cam.get('S1',0),"#aaffaa"),("S2",cam.get('S2',0),"#88ff88"),("S3",cam.get('S3',0),"#44ff44"),("S4",cam.get('S4',0),"#00ff00")]
-                for i, (name, val, color) in enumerate(seviyeler):
-                    with cols[i]:
-                        st.markdown(f'<div style="text-align:center;padding:4px;background:rgba(255,255,255,0.03);border-radius:6px;"><small style="color:{color};">{name}</small><br><b style="font-size:13px;">{val:.2f}</b></div>', unsafe_allow_html=True)
-            
-            if r['pe'] > 0:
-                st.markdown("---")
-                st.subheader("📊 Sektör Karşılaştırması")
-                col1, col2 = st.columns(2)
-                col1.metric("F/K", f"{r['pe']:.1f}", delta=f"Sektör: {r['sector_fk']}")
-                col2.metric("PD/DD", f"{r['pb']:.2f}", delta=f"Sektör: {r['sector_pb']}")
-            
-            st.markdown("---")
-            st.subheader("🎯 Risk & Pozisyon Yönetimi")
-            col1, col2, col3 = st.columns(3)
-            col1.metric("🎯 Hedef", f"{r['target']:.2f}₺", delta=f"+%{r['gain']:.1f}")
-            col2.metric("🛑 Stop", f"{r['stop']:.2f}₺", delta=f"-%{r['loss']:.1f}", delta_color="inverse")
-            col3.metric("💰 Pozisyon", f"%{r['pos_pct']}", delta="Önerilen")
-            
-            st.caption("⚠️ Bu bir karar destek sistemidir. Yatırım tavsiyesi değildir.")
-
-    st.markdown("---")
-    st.subheader("⚡ GÜNLÜK KISA VADE ÖNERİLER")
-    short_term = [r for r in results if r['change'] > 0 and r['rsi'] < 65 and r['volume_ratio'] > 80][:8]
-    if short_term:
-        cols = st.columns(4)
-        for i, r in enumerate(short_term):
-            with cols[i%4]:
-                st.markdown(f'<div style="background:linear-gradient(135deg,rgba(0,255,136,0.08),rgba(0,136,255,0.08));border:2px solid rgba(0,255,136,0.3);border-radius:16px;padding:12px;text-align:center;"><div style="font-size:18px;font-weight:900;">{r["ticker"]}</div><div style="font-size:24px;font-weight:900;">{r["price"]:.2f}₺</div><span class="badge-green">GÜN İÇİ</span></div>', unsafe_allow_html=True)
-    else:
-        st.info("Kısa vade için uygun hisse yok.")
 
 else:
-    st.info("👆 'TÜM HİSSELERİ ANALİZ ET' butonuna tıklayın. Her şey GERÇEK verilerle hesaplanacak.")
+    st.info("👆 'TÜM HİSSELERİ ANALİZ ET' butonuna tıklayın.")
 
 st.markdown("---")
-st.subheader("📈 BIST 100 ENDEKS ANALİZİ")
-try:
-    bist = yf.Ticker("XU100.IS")
-    bist_hist = bist.history(period="1mo")
-    if not bist_hist.empty and len(bist_hist) >= 5:
-        bist_close = bist_hist["Close"]
-        bist_price = bist_close.iloc[-1]
-        bist_change = ((bist_price - bist_close.iloc[-2]) / bist_close.iloc[-2]) * 100
-        col1, col2 = st.columns(2)
-        col1.metric("BIST 100", f"{bist_price:,.0f}", delta=f"%{bist_change:.2f}")
-        col2.metric("Hacim", f"{bist_hist['Volume'].iloc[-1]:,.0f}")
-except:
-    st.warning("BIST 100 verisi çekilemedi.")
-
-st.markdown("---")
-st.subheader("🌍 MAKRO EKONOMİK GÖSTERGELER")
-c1, c2, c3 = st.columns(3)
-try:
-    usd = yf.Ticker("USDTRY=X").info.get("currentPrice", 0)
-    c1.metric("💵 USD/TRY", f"{usd:.2f}₺" if usd else "Veri yok")
-except: c1.metric("💵 USD/TRY", "Veri yok")
-try:
-    gold = yf.Ticker("GC=F").info.get("currentPrice", 0)
-    c2.metric("🪙 Altın (Ons)", f"${gold:.0f}" if gold else "Veri yok")
-except: c2.metric("🪙 Altın", "Veri yok")
-try:
-    oil = yf.Ticker("BZ=F").info.get("currentPrice", 0)
-    c3.metric("🛢️ Brent", f"${oil:.0f}" if oil else "Veri yok")
-except: c3.metric("🛢️ Brent", "Veri yok")
-
-st.markdown("---")
-st.markdown("---")
-st.subheader("📊 BACKTEST - Sinyal Başarı Oranı")
-if st.button("🔄 BACKTEST ÇALIŞTIR (50 Hisse)", use_container_width=True):
-    bt_results = []
-    bt_bar = st.progress(0)
-    bt_text = st.empty()
-    
-    for i, s in enumerate(STOCKS[:50]):
-        bt_text.text(f"Backtest: {s['ticker']} ({i+1}/50)")
-        bt_bar.progress((i+1)/50)
-        try:
-            hist = yf.Ticker(s["ticker"]).history(period="6mo")
-            if len(hist) < 60: continue
-            mid = len(hist) // 2
-            first, second = hist.iloc[:mid], hist.iloc[mid:]
-            c1 = first["Close"]
-            sma20_1 = c1.rolling(20).mean().iloc[-1]
-            sma50_1 = c1.rolling(50).mean().iloc[-1] if len(c1)>=50 else sma20_1
-            price1 = c1.iloc[-1]
-            if price1 > sma20_1 > sma50_1: signal = "AL"
-            elif price1 < sma20_1 < sma50_1: signal = "SAT"
-            else: signal = "BEKLE"
-            p2s, p2e = second["Close"].iloc[0], second["Close"].iloc[-1]
-            actual = ((p2e - p2s) / p2s) * 100
-            correct = (signal == "AL" and actual > 0) or (signal == "SAT" and actual < 0) or signal == "BEKLE"
-            bt_results.append({
-                "ticker": s["ticker"].replace(".IS",""),
-                "signal": signal,
-                "actual": f"%{actual:.1f}",
-                "correct": "✅" if correct else "❌"
-            })
-        except: pass
-    
-    bt_text.empty(); bt_bar.empty()
-    if bt_results:
-        correct = sum(1 for r in bt_results if r["correct"] == "✅")
-        total = len(bt_results)
-        acc = (correct/total)*100
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Test Edilen", total)
-        c2.metric("Doğru", correct)
-        c3.metric("Başarı", f"%{acc:.0f}")
-        st.dataframe(pd.DataFrame(bt_results), use_container_width=True)
-    else:
-        st.info("Veri bulunamadı.")
-
-st.caption("⚠️ Karar Destek Sistemidir. Yatırım tavsiyesi DEĞİLDİR.")
+st.caption("⚠️ Karar Destek Sistemidir. Yatırım tavsiyesi DEĞİLDİR. Veriler Yahoo Finance'ten gerçek zamanlıdır.")

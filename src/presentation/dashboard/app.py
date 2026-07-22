@@ -485,62 +485,77 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
         st.info("Şu an kısa vade için uygun hisse bulunamadı. Piyasa durgun olabilir.")
 else:
     st.info("👆 'TÜM HİSSELERİ ANALİZ ET' butonuna tıklayın. Her şey GERÇEK verilerle hesaplanacak.")
-# ========== BIST 100 ENDEKS TRENDİ ==========
+# ========== BIST 100 DETAYLI ANALİZ ==========
 st.markdown("---")
-st.subheader("📈 BIST 100 ENDEKS ANALİZİ")
-
-trend_effect = 1.0
-bist_trend = "VERİ YOK"
-bist_price = 0
-bist_change = 0
+st.subheader("📈 BIST 100 DETAYLI ENDEKS ANALİZİ")
 
 try:
     bist = yf.Ticker("XU100.IS")
-    bist_hist = bist.history(period="1mo")
+    hist = bist.history(period="1mo")
     
-    if not bist_hist.empty and len(bist_hist) >= 5:
-        bist_close = bist_hist["Close"]
-        bist_price = bist_close.iloc[-1]
-        bist_prev = bist_close.iloc[-2] if len(bist_close) >= 2 else bist_price
-        bist_change = ((bist_price - bist_prev) / bist_prev) * 100
+    if not hist.empty and len(hist) >= 5:
+        close = hist["Close"]
+        current = float(close.iloc[-1])
+        prev = float(close.iloc[-2]) if len(close) >= 2 else current
+        week_ago = float(close.iloc[-5]) if len(close) >= 5 else current
+        month_ago = float(close.iloc[0])
         
-        change_5d = ((bist_close.iloc[-1] - bist_close.iloc[-5]) / bist_close.iloc[-5]) * 100 if len(bist_close) >= 5 else 0
+        chg_d = ((current - prev) / prev) * 100
+        chg_w = ((current - week_ago) / week_ago) * 100
+        chg_m = ((current - month_ago) / month_ago) * 100
         
-        if bist_change > 1 and change_5d > 2:
-            bist_trend = "GÜÇLÜ YÜKSELİŞ"
-            trend_effect = 1.2
-        elif bist_change > 0 and change_5d > 0:
-            bist_trend = "YÜKSELİŞ"
-            trend_effect = 1.1
-        elif bist_change < -1 and change_5d < -2:
-            bist_trend = "GÜÇLÜ DÜŞÜŞ"
-            trend_effect = 0.7
-        elif bist_change < 0 and change_5d < 0:
-            bist_trend = "DÜŞÜŞ"
-            trend_effect = 0.85
-        else:
-            bist_trend = "YATAY"
-            trend_effect = 1.0
+        high_1m = float(hist["High"].max())
+        low_1m = float(hist["Low"].min())
+        avg_vol = float(hist["Volume"].mean())
         
-        col1, col2, col3, col4 = st.columns(4)
-        with col1:
-            st.metric("BIST 100", f"{bist_price:,.0f}", delta=f"%{bist_change:.2f}")
-        with col2:
-            emoji = "🚀" if trend_effect>=1.2 else "📈" if trend_effect>=1.1 else "🔻" if trend_effect<=0.7 else "📉" if trend_effect<1.0 else "➡️"
-            st.markdown(f"### {emoji} {bist_trend}")
-        with col3:
-            st.metric("5 Günlük", f"%{change_5d:.2f}")
-        with col4:
-            if trend_effect >= 1.1:
-                st.success("Piyasa destekliyor")
-            elif trend_effect >= 0.85:
-                st.warning("Piyasa temkinli")
-            else:
-                st.error("Piyasa baskılıyor")
-
-except:
-    pass
-    st.warning(f"BIST 100 verisi çekilemedi. Sinyaller normal devam eder.")
+        # Trend
+        sma5 = close.rolling(5).mean().iloc[-1]
+        sma10 = close.rolling(10).mean().iloc[-1]
+        sma20 = close.rolling(20).mean().iloc[-1] if len(close) >= 20 else sma10
+        
+        if current > sma5 > sma10 > sma20: bist_trend = "🚀 GÜÇLÜ YÜKSELİŞ"
+        elif current > sma10: bist_trend = "📈 YÜKSELİŞ"
+        elif current < sma5 < sma10 < sma20: bist_trend = "🔻 GÜÇLÜ DÜŞÜŞ"
+        elif current < sma10: bist_trend = "📉 DÜŞÜŞ"
+        else: bist_trend = "➡️ YATAY"
+        
+        # RSI
+        delta = close.diff()
+        gain = delta.clip(lower=0).rolling(14).mean()
+        loss = (-delta.clip(upper=0)).rolling(14).mean()
+        rs = (gain / loss.replace(0,1)).iloc[-1]
+        bist_rsi = 100 - (100/(1+rs))
+        
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("BIST 100", f"{current:,.0f}", delta=f"%{chg_d:.2f} günlük")
+        c2.markdown(f"### {bist_trend}")
+        c3.metric("RSI (14)", f"{bist_rsi:.0f}")
+        c4.metric("Ort. Hacim", f"{avg_vol:,.0f}")
+        
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("📅 Haftalık", f"%{chg_w:.2f}")
+        c2.metric("📅 Aylık", f"%{chg_m:.2f}")
+        c3.metric("🔺 1A Zirve", f"{high_1m:,.0f}")
+        c4.metric("🔻 1A Dip", f"{low_1m:,.0f}")
+        
+        # Grafik
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(x=hist.index, y=close, mode='lines', name='BIST 100', line=dict(color='#00ff88', width=2)))
+        fig.add_trace(go.Scatter(x=hist.index, y=close.rolling(5).mean(), mode='lines', name='SMA5', line=dict(color='#ffaa00', width=1, dash='dash')))
+        fig.add_trace(go.Scatter(x=hist.index, y=close.rolling(20).mean(), mode='lines', name='SMA20', line=dict(color='#0088ff', width=1, dash='dash')))
+        fig.update_layout(template="plotly_dark", height=300, margin=dict(l=0,r=0,t=0,b=0), paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)')
+        st.plotly_chart(fig, use_container_width=True)
+        
+        # Yorum
+        if bist_rsi < 30: st.success("📊 BIST 100 aşırı satım bölgesinde. Tepki yükselişi beklenebilir.")
+        elif bist_rsi > 70: st.warning("📊 BIST 100 aşırı alım bölgesinde. Düzeltme beklenebilir.")
+        elif "YÜKSELİŞ" in bist_trend: st.success(f"📊 Piyasa yükseliş trendinde.")
+        elif "DÜŞÜŞ" in bist_trend: st.error(f"📊 Piyasa düşüş trendinde. Temkinli olun.")
+        else: st.info("📊 Piyasa yatay.")
+    else:
+        st.warning("Veri çekilemedi.")
+except Exception as e:
+    st.warning(f"BIST 100 analizi yapılamadı.")
     
 # ========== MAKRO EKONOMİK VERİLER ==========
 st.markdown("---")
@@ -548,66 +563,38 @@ st.subheader("🌍 MAKRO EKONOMİK GÖSTERGELER")
 
 macro_col1, macro_col2, macro_col3, macro_col4, macro_col5 = st.columns(5)
 
-# USD/TRY
 try:
-    usd_data = yf.download("USDTRY=X", period="2d", progress=False)
-    if not usd_data.empty:
-        usd_price = float(usd_data["Close"].iloc[-1])
-        usd_prev = float(usd_data["Close"].iloc[0]) if len(usd_data) > 1 else usd_price
-        usd_change = ((usd_price - usd_prev) / usd_prev) * 100
-        macro_col1.metric("💵 USD/TRY", f"{usd_price:.2f}₺", delta=f"%{usd_change:.2f}")
-    else:
-        macro_col1.metric("💵 USD/TRY", "Veri yok")
-except Exception as e:
-    macro_col1.metric("💵 USD/TRY", "Veri yok")
-    usd_price = 35
-
-# EUR/TRY  
-try:
-    macro_col2.metric("💶 EUR/TRY", f"{usd_price * 1.08:.2f}₺")
-except:
-    macro_col2.metric("💶 EUR/TRY", "Veri yok")
-
-# Gram Altın
-try:
-    gold_data = yf.download("GC=F", period="2d", progress=False)
-    if not gold_data.empty:
-        gold_ons = float(gold_data["Close"].iloc[-1])
-        gold_try = (gold_ons / 31.1) * usd_price
-        macro_col3.metric("🪙 Altın (Gram)", f"{gold_try:.0f}₺" if gold_try > 500 else "Veri yok")
-    else:
-        macro_col3.metric("🪙 Altın", "Veri yok")
-except:
-    macro_col3.metric("🪙 Altın", "Veri yok")
-
-# Petrol
-try:
-    oil_data = yf.download("BZ=F", period="2d", progress=False)
-    if not oil_data.empty:
-        oil_price = float(oil_data["Close"].iloc[-1])
-        macro_col4.metric("🛢️ Brent", f"${oil_price:.1f}")
-    else:
-        macro_col4.metric("🛢️ Brent", "Veri yok")
-except:
-    macro_col4.metric("🛢️ Brent", "Veri yok")
-
-# BIST 100
-try:
-    bist_data = yf.download("XU100.IS", period="2d", progress=False)
-    if not bist_data.empty:
-        bist_val = float(bist_data["Close"].iloc[-1])
-        macro_col5.metric("📊 BIST 100", f"{bist_val:,.0f}")
-    else:
-        macro_col5.metric("📊 BIST 100", "Veri yok")
-except:
-    macro_col5.metric("📊 BIST 100", "Veri yok")
+    usd = yf.Ticker("USDTRY=X")
+    usd_info = usd.info
+    usd_price = usd_info.get("currentPrice") or usd_info.get("regularMarketPrice") or 0
+    usd_change = usd_info.get("regularMarketChangePercent", 0) or 0
+    macro_col1.metric("💵 USD/TRY", f"{usd_price:.2f}₺" if usd_price else "Veri yok", delta=f"%{usd_change:.2f}" if usd_change else None)
+except: macro_col1.metric("💵 USD/TRY", "Veri yok")
 
 try:
-    usd_msg = 'Yüksek faiz, TL varlıkları baskılar.' if usd_price < 35 else 'Kur yükselişi ihracatçıları destekler.'
-except:
-    usd_msg = 'Piyasa verisi çekilemedi.'
-st.info(f"🏦 **TCMB Politika Faizi:** %42.5 | 💰 **Piyasa Yorumu:** {usd_msg}")
-st.caption("📊 Makro veriler yfinance üzerinden 15 dakika gecikmeli gelir.")
+    macro_col2.metric("💶 EUR/TRY", f"{usd_price * 1.08:.2f}₺" if usd_price else "Veri yok")
+except: macro_col2.metric("💶 EUR/TRY", "Veri yok")
+
+try:
+    gold = yf.Ticker("GC=F")
+    gold_info = gold.info
+    gold_price = gold_info.get("currentPrice") or gold_info.get("regularMarketPrice") or 0
+    macro_col3.metric("🪙 Altın (Ons)", f"${gold_price:,.0f}" if gold_price else "Veri yok")
+except: macro_col3.metric("🪙 Altın", "Veri yok")
+
+try:
+    oil = yf.Ticker("BZ=F")
+    oil_info = oil.info
+    oil_price = oil_info.get("currentPrice") or oil_info.get("regularMarketPrice") or 0
+    macro_col4.metric("🛢️ Brent", f"${oil_price:.1f}" if oil_price else "Veri yok")
+except: macro_col4.metric("🛢️ Brent", "Veri yok")
+
+try:
+    bist_idx = yf.Ticker("XU100.IS")
+    bist_info = bist_idx.info
+    bist_val = bist_info.get("currentPrice") or bist_info.get("regularMarketPrice") or 0
+    macro_col5.metric("📊 BIST 100", f"{bist_val:,.0f}" if bist_val else "Veri yok")
+except: macro_col5.metric("📊 BIST 100", "Veri yok")
     # ========== BACKTEST SİSTEMİ ==========
 st.markdown("---")
 st.subheader("📊 BACKTEST - Geçmiş Sinyal Başarı Oranı")

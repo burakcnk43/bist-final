@@ -1,4 +1,4 @@
-# BIST AI ANALYZER PRO v12 - 150+ HİSSE - TÜM ÖLÇÜTLER - BACKTEST - BOLLINGER - CAMARILLA
+# BIST AI ANALYZER PRO v10 - GÜVENİLİR SÜRÜM
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -6,7 +6,8 @@ from datetime import datetime, timedelta
 import yfinance as yf
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
-import requests, random
+import requests, random, json
+trend_effect = 1.0
 
 st.set_page_config(page_title="BIST AI ANALYZER PRO", page_icon="📊", layout="wide")
 
@@ -23,9 +24,11 @@ st.markdown("""
     .row { display: flex; justify-content: space-between; align-items: center; padding: 10px; background: rgba(255,255,255,0.02); border-radius: 10px; margin: 4px 0; }
     .confidence-bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.1); margin-top: 4px; }
     .confidence-fill { height: 8px; border-radius: 4px; }
-    .criterion-card { background: rgba(255,255,255,0.03); border-radius: 12px; padding: 16px; margin: 8px 0; border-left: 4px solid #00ff88; }
-    .criterion-card.warn { border-left-color: #ffaa00; }
-    .criterion-card.bad { border-left-color: #ff4444; }
+    @media (max-width: 768px) {
+        .big-price { font-size: 28px !important; }
+        .row { padding: 6px !important; font-size: 12px !important; }
+        .ticker-bar { font-size: 10px !important; }
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -103,21 +106,10 @@ STOCKS = [
     {"ticker":"TTRAK.IS","name":"Türk Traktör"},{"ticker":"TUKAS.IS","name":"Tukaş"},
     {"ticker":"VESBE.IS","name":"Vestel Beyaz Eşya"},{"ticker":"YATAS.IS","name":"Yataş"},
     {"ticker":"YEOTK.IS","name":"Yeo Teknoloji"},{"ticker":"YYAPI.IS","name":"Yeşil Yapı"},
-    {"ticker":"ADEL.IS","name":"Adel Kalem"},{"ticker":"ALCAR.IS","name":"Alarko Carrier"},
-    {"ticker":"BFREN.IS","name":"Bosch Fren"},{"ticker":"DITAS.IS","name":"Ditaş Doğan"},
-    {"ticker":"ECILC.IS","name":"Eczacıbaşı İlaç"},{"ticker":"FORTE.IS","name":"Forte Bilgi"},
-    {"ticker":"GEDIK.IS","name":"Gedik Yatırım"},{"ticker":"GOZDE.IS","name":"Gözde Girişim"},
-    {"ticker":"GRTHO.IS","name":"Grainturk Holding"},{"ticker":"GSRAY.IS","name":"Galatasaray"},
-    {"ticker":"ICBCT.IS","name":"ICBC Turkey"},{"ticker":"IEYHO.IS","name":"Işıklar Holding"},
-    {"ticker":"KFEIN.IS","name":"Kafein Yazılım"},{"ticker":"LINK.IS","name":"Link Bilgisayar"},
-    {"ticker":"MTRYO.IS","name":"Metro Yatırım"},{"ticker":"ODINE.IS","name":"Odin Enerji"},
-    {"ticker":"OZGYO.IS","name":"Özak GYO"},{"ticker":"QNBFB.IS","name":"QNB Finansbank"},
-    {"ticker":"SMART.IS","name":"Smartiks"},{"ticker":"TRALT.IS","name":"Trabzon Altın"},
-    {"ticker":"TRILC.IS","name":"Turk İlaç"},{"ticker":"VERTU.IS","name":"Verusaturk"},
 ]
 
-SECTOR_FK = {"Bankacılık":6,"Sigorta":8,"Holding":7,"Ulaştırma":10,"Otomotiv":9,"Perakende":14,"Gıda":13,"İletişim":11,"Enerji":12,"Petrol":8,"Kimya":12,"Metal":7,"Savunma":20,"Gayrimenkul":8,"Day.Tüketim":10,"Maden":10,"İnşaat":9,"Çimento":7,"Sağlık":15,"Teknoloji":18,"Finans":9,"Mobilya":8,"Medya":6,"Ambalaj":8,"Tekstil":7,"Turizm":15,"Spor":15,"Diğer":10}
-SECTOR_PB = {"Bankacılık":0.8,"Sigorta":1.2,"Holding":0.7,"Ulaştırma":1.5,"Otomotiv":2.0,"Perakende":3.0,"Gıda":2.2,"İletişim":1.6,"Enerji":1.4,"Petrol":1.8,"Kimya":2.0,"Metal":0.9,"Savunma":5.0,"Gayrimenkul":0.6,"Day.Tüketim":1.8,"Maden":1.5,"İnşaat":1.2,"Çimento":0.9,"Sağlık":3.5,"Teknoloji":4.0,"Finans":1.2,"Mobilya":1.1,"Medya":0.5,"Ambalaj":1.0,"Tekstil":0.8,"Turizm":2.0,"Spor":3.0,"Diğer":1.5}
+SECTOR_FK = {"Bankacılık":6,"Sigorta":8,"Holding":7,"Ulaştırma":10,"Otomotiv":9,"Perakende":14,"Gıda":13,"İletişim":11,"Enerji":12,"Petrol":8,"Kimya":12,"Metal":7,"Savunma":20,"Gayrimenkul":8,"Day.Tüketim":10,"Maden":10,"İnşaat":9,"Çimento":7,"Sağlık":15,"Teknoloji":18,"Finans":9,"Mobilya":8,"Medya":6,"Ambalaj":8,"Tekstil":7,"Turizm":15}
+SECTOR_PB = {"Bankacılık":0.8,"Sigorta":1.2,"Holding":0.7,"Ulaştırma":1.5,"Otomotiv":2.0,"Perakende":3.0,"Gıda":2.2,"İletişim":1.6,"Enerji":1.4,"Petrol":1.8,"Kimya":2.0,"Metal":0.9,"Savunma":5.0,"Gayrimenkul":0.6,"Day.Tüketim":1.8,"Maden":1.5,"İnşaat":1.2,"Çimento":0.9,"Sağlık":3.5,"Teknoloji":4.0,"Finans":1.2,"Mobilya":1.1,"Medya":0.5,"Ambalaj":1.0,"Tekstil":0.8,"Turizm":2.0}
 
 def get_sector(ticker):
     for s in STOCKS:
@@ -125,23 +117,11 @@ def get_sector(ticker):
             return s.get("sector", "Diğer")
     return "Diğer"
 
-st.markdown(f'<div class="ticker-bar">● CANLI | {len(STOCKS)} HİSSE | {datetime.now().strftime("%d.%m.%Y %H:%M")} | v12 PRO</div>', unsafe_allow_html=True)
+st.markdown(f'<div class="ticker-bar">● CANLI | {len(STOCKS)} HİSSE | {datetime.now().strftime("%d.%m.%Y %H:%M")} | GÜVENİLİR v10</div>', unsafe_allow_html=True)
 st.title("📊 BIST AI ANALYZER PRO")
-st.caption(f"{len(STOCKS)} Hisse • RSI • MACD • Bollinger • Camarilla • Backtest • BIST100 Etkili")
+st.caption("Gerçek Fiyat • RSI • MACD • Bollinger • Camarilla • Sektör Bazlı Değerleme • Neden-Sonuç • Risk Yönetimi")
 
 if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
-    # BIST 100 endeks trendini çek
-    trend_effect = 1.0
-    try:
-        bist = yf.download("XU100.IS", period="1mo", progress=False)
-        if not bist.empty and len(bist) >= 5:
-            bist_change_5d = ((bist["Close"].iloc[-1] - bist["Close"].iloc[-5]) / bist["Close"].iloc[-5]) * 100
-            if bist_change_5d > 3: trend_effect = 1.2
-            elif bist_change_5d > 0: trend_effect = 1.1
-            elif bist_change_5d < -3: trend_effect = 0.7
-            elif bist_change_5d < 0: trend_effect = 0.85
-    except: pass
-    
     results = []
     progress = st.progress(0)
     status = st.empty()
@@ -182,18 +162,20 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
                 signal_line = macd.ewm(span=9).mean()
                 macd_signal = "yukarı kesiş ✅" if macd.iloc[-1] > signal_line.iloc[-1] else "aşağı kesiş ❌"
                 
+                # BOLLINGER
                 sma20_bb = close.rolling(20).mean()
                 std20 = close.rolling(20).std()
                 bb_upper = sma20_bb + 2*std20
                 bb_lower = sma20_bb - 2*std20
-                bb_position = ((price - bb_lower.iloc[-1]) / (bb_upper.iloc[-1] - bb_lower.iloc[-1]) * 100) if (bb_upper.iloc[-1] - bb_lower.iloc[-1]) > 0 else 50
-                bb_width = ((bb_upper.iloc[-1] - bb_lower.iloc[-1]) / sma20_bb.iloc[-1] * 100)
+                bb_position = ((price - bb_lower.iloc[-1]) / max(bb_upper.iloc[-1] - bb_lower.iloc[-1], 0.01) * 100)
+                bb_width = ((bb_upper.iloc[-1] - bb_lower.iloc[-1]) / max(sma20_bb.iloc[-1], 0.01) * 100)
                 
                 if bb_position > 80: bb_signal = "Üst bant (aşırı alım)"
                 elif bb_position < 20: bb_signal = "Alt bant (aşırı satım)"
                 elif bb_width < 5: bb_signal = "Sıkışma (büyük hareket yakın)"
                 else: bb_signal = "Normal"
                 
+                # CAMARILLA
                 prev_high = hist["High"].iloc[-2] if len(hist) >= 2 else price
                 prev_low = hist["Low"].iloc[-2] if len(hist) >= 2 else price
                 prev_close = hist["Close"].iloc[-2] if len(hist) >= 2 else price
@@ -225,7 +207,7 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
                 elif price < sma20: trend = "DÜŞÜŞ"
                 else: trend = "YATAY"
             
-            volume_ratio = (volume / avg_volume * 100) if avg_volume > 0 else 100
+            volume_ratio = (volume / max(avg_volume, 1) * 100)
             whale = "🐋 ANORMAL" if volume_ratio > 200 else "📊 YÜKSEK" if volume_ratio > 150 else "Normal"
             
             sector = get_sector(s["ticker"].replace(".IS",""))
@@ -233,57 +215,50 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
             sector_pb = SECTOR_PB.get(sector, 1.5)
             pe = info.get("forwardPE", 0) or info.get("trailingPE", 0) or 0
             pb = info.get("priceToBook", 0) or 0
-            roe_raw = info.get("returnOnEquity", 0) or 0
-            roe = round(roe_raw * 100, 1) if roe_raw and roe_raw < 10 else (round(roe_raw, 1) if roe_raw else 15)
             
             reasons = []
             confidence = 50
             
-            if rsi_val < 30: confidence += 15; reasons.append("✅ RSI aşırı satım (dip)")
+            if rsi_val < 30: confidence += 15; reasons.append("✅ RSI aşırı satım (dip fırsatı)")
             elif rsi_val < 40: confidence += 8; reasons.append("✅ RSI düşük bölgede")
-            elif rsi_val > 70: confidence -= 12; reasons.append("⚠️ RSI aşırı alım")
-            elif rsi_val > 60: confidence -= 4
+            elif rsi_val > 70: confidence -= 12; reasons.append("⚠️ RSI aşırı alım (düzeltme riski)")
+            elif rsi_val > 60: confidence -= 4; reasons.append("⚠️ RSI yüksek bölgede")
             
             if "yukarı" in macd_signal: confidence += 10; reasons.append("✅ MACD yukarı kesti")
             elif "aşağı" in macd_signal: confidence -= 8; reasons.append("⚠️ MACD aşağı kesti")
             
-            if trend == "GÜÇLÜ YÜKSELİŞ": confidence += 12; reasons.append("✅ Güçlü yükseliş")
-            elif trend == "YÜKSELİŞ": confidence += 6
-            elif trend == "GÜÇLÜ DÜŞÜŞ": confidence -= 15; reasons.append("⚠️ Güçlü düşüş")
-            elif trend == "DÜŞÜŞ": confidence -= 8
+            if trend == "GÜÇLÜ YÜKSELİŞ": confidence += 12; reasons.append("✅ Güçlü yükseliş trendi")
+            elif trend == "YÜKSELİŞ": confidence += 6; reasons.append("✅ Yükseliş trendi")
+            elif trend == "GÜÇLÜ DÜŞÜŞ": confidence -= 15; reasons.append("⚠️ Güçlü düşüş trendi")
+            elif trend == "DÜŞÜŞ": confidence -= 8; reasons.append("⚠️ Düşüş trendi")
             
             if change > 3: confidence += 10; reasons.append("✅ Güçlü günlük yükseliş")
             elif change < -3: confidence -= 12; reasons.append("⚠️ Sert düşüş")
             elif change < -1: confidence -= 5
             
-            if volume_ratio > 150: confidence += 8; reasons.append("✅ Yüksek hacim")
-            elif volume_ratio < 50: confidence -= 5
+            if volume_ratio > 150: confidence += 8; reasons.append("✅ Yüksek hacim (ilgi var)")
+            elif volume_ratio < 50: confidence -= 5; reasons.append("⚠️ Düşük hacim")
             
-            if bb_position > 80: confidence -= 8; reasons.append("⚠️ Bollinger üst bant")
-            elif bb_position < 20: confidence += 10; reasons.append("✅ Bollinger alt bant (fırsat)")
-            elif bb_width < 5: confidence += 5; reasons.append("✅ Bollinger sıkışması")
+            # Bollinger
+            if bb_position > 80: confidence -= 8; reasons.append("⚠️ Bollinger üst bant (aşırı alım)")
+            elif bb_position < 20: confidence += 10; reasons.append("✅ Bollinger alt bant (aşırı satım fırsatı)")
+            elif bb_width < 5: confidence += 5; reasons.append("✅ Bollinger sıkışması (büyük hareket yakın)")
             
-            if price <= cam.get("S3", price): confidence += 12; reasons.append(f"✅ Camarilla S3 dip alım")
-            elif price <= cam.get("S2", price): confidence += 6
-            elif price >= cam.get("R3", price): confidence -= 10; reasons.append(f"⚠️ Camarilla R3 tepe satış")
-            elif price >= cam.get("R2", price): confidence -= 5
+            # Camarilla
+            if price <= cam.get("S3", price): confidence += 12; reasons.append(f"✅ Camarilla S3 desteğinde (dip alım)")
+            elif price <= cam.get("S2", price): confidence += 6; reasons.append(f"✅ Camarilla S2'ye yakın")
+            elif price >= cam.get("R3", price): confidence -= 10; reasons.append(f"⚠️ Camarilla R3 direncinde (satış)")
+            elif price >= cam.get("R2", price): confidence -= 5; reasons.append(f"⚠️ Camarilla R2'ye yakın")
             
             if pe > 0 and sector_fk > 0:
-                if pe < sector_fk * 0.7: confidence += 10; reasons.append(f"✅ F/K sektör altında")
-                elif pe > sector_fk * 1.5: confidence -= 8; reasons.append(f"⚠️ F/K sektör üstünde")
+                if pe < sector_fk * 0.7: confidence += 10; reasons.append(f"✅ F/K sektör altında ({pe:.1f} < {sector_fk})")
+                elif pe > sector_fk * 1.5: confidence -= 8; reasons.append(f"⚠️ F/K sektör üstünde ({pe:.1f} > {sector_fk})")
             
             if pb > 0 and sector_pb > 0:
                 if pb < sector_pb * 0.7: confidence += 8; reasons.append(f"✅ PD/DD sektör altında")
                 elif pb > sector_pb * 1.5: confidence -= 5; reasons.append(f"⚠️ PD/DD sektör üstünde")
             
-            if roe >= 30: confidence += 10; reasons.append(f"✅ ROE mükemmel (%{roe:.1f})")
-            elif roe >= 20: confidence += 6
-            elif roe < 0: confidence -= 10
-            
             confidence = min(100, max(5, int(confidence)))
-            # BIST 100 endeks etkisi
-            confidence = int(confidence * trend_effect)
-            confidence = min(100, max(5, confidence))
             
             if confidence >= 70: sig, sclass = "KESİN AL", "badge-green"
             elif confidence >= 55: sig, sclass = "AL", "badge-green"
@@ -294,8 +269,8 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
             volatility = close.pct_change().std() * np.sqrt(252) * 100 if not hist.empty else 25
             target = round(high * 1.02, 2)
             stop = round(low * 0.98, 2)
-            gain_pct = round(((target-price)/price)*100, 2)
-            loss_pct = round(((price-stop)/price)*100, 2)
+            gain_pct = round(((target-price)/max(price,0.01))*100, 2)
+            loss_pct = round(((price-stop)/max(price,0.01))*100, 2)
             pos_pct = 15 if confidence >= 70 else 10 if confidence >= 55 else 5 if confidence >= 40 else 0
             
             results.append({
@@ -306,7 +281,7 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
                 "bb_signal": bb_signal, "bb_position": round(bb_position,1), "bb_width": round(bb_width,1),
                 "cam": cam, "cam_signal": cam_signal,
                 "volume_ratio": round(volume_ratio,1), "whale": whale,
-                "pe": round(pe,1) if pe else 0, "pb": round(pb,2) if pb else 0, "roe": roe,
+                "pe": round(pe,1) if pe else 0, "pb": round(pb,2) if pb else 0,
                 "sector_fk": sector_fk, "sector_pb": sector_pb,
                 "target": target, "stop": stop, "gain": gain_pct, "loss": loss_pct,
                 "volatility": round(volatility,1), "pos_pct": pos_pct, "reasons": reasons,
@@ -315,7 +290,7 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
     
     results.sort(key=lambda x: x["confidence"], reverse=True)
     status.empty(); progress.empty()
-    st.success(f"✅ {len(results)} hisse analiz edildi! (BIST100 etkisi: x{trend_effect})")
+    st.success(f"✅ {len(results)} hisse analiz edildi!")
     
     for r in results:
         ch = f"+%{r['change']:.1f}" if r['change']>=0 else f"%{r['change']:.1f}"
@@ -341,59 +316,84 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
             col3.metric("Trend", r['trend'])
             col4.metric("Volatilite", f"%{r['volatility']:.1f}")
             
+            # Bollinger + Camarilla
             st.markdown("---")
-            st.subheader("📊 Bollinger & Camarilla")
+            st.subheader("📊 Bollinger & Camarilla Seviyeleri")
             col1, col2 = st.columns(2)
-            with col1: st.metric("Bollinger", r.get('bb_signal','N/A'), delta=f"Poz: %{r.get('bb_position',50):.0f}")
-            with col2: st.metric("Camarilla", r.get('cam_signal','N/A'))
+            with col1:
+                st.metric("Bollinger", r.get('bb_signal','N/A'), delta=f"Pozisyon: %{r.get('bb_position',50):.0f}")
+                st.caption(f"Bant genişliği: %{r.get('bb_width', 0):.1f}")
+            with col2:
+                st.metric("Camarilla", r.get('cam_signal','N/A'))
             
             cam = r.get('cam', {})
             if cam:
+                st.markdown("**🎯 Camarilla Seviyeleri (Bugün İçin):**")
                 cols = st.columns(9)
                 seviyeler = [("R4",cam.get('R4',0),"#ff0000"),("R3",cam.get('R3',0),"#ff4444"),("R2",cam.get('R2',0),"#ff8888"),("R1",cam.get('R1',0),"#ffaaaa"),("P",cam.get('Pivot',0),"#ffffff"),("S1",cam.get('S1',0),"#aaffaa"),("S2",cam.get('S2',0),"#88ff88"),("S3",cam.get('S3',0),"#44ff44"),("S4",cam.get('S4',0),"#00ff00")]
                 for i, (name, val, color) in enumerate(seviyeler):
-                    with cols[i]: st.markdown(f'<div style="text-align:center;padding:4px;background:rgba(255,255,255,0.03);border-radius:6px;"><small style="color:{color};">{name}</small><br><b style="font-size:13px;">{val:.2f}</b></div>', unsafe_allow_html=True)
+                    with cols[i]:
+                        st.markdown(f'<div style="text-align:center;padding:4px;background:rgba(255,255,255,0.03);border-radius:6px;"><small style="color:{color};">{name}</small><br><b style="font-size:13px;">{val:.2f}</b></div>', unsafe_allow_html=True)
             
             if r['pe'] > 0:
                 st.markdown("---")
-                col1, col2, col3 = st.columns(3)
+                st.subheader("📊 Sektör Karşılaştırması")
+                col1, col2 = st.columns(2)
                 col1.metric("F/K", f"{r['pe']:.1f}", delta=f"Sektör: {r['sector_fk']}")
                 col2.metric("PD/DD", f"{r['pb']:.2f}", delta=f"Sektör: {r['sector_pb']}")
-                col3.metric("ROE", f"%{r['roe']:.1f}")
             
             st.markdown("---")
+            st.subheader("🎯 Risk & Pozisyon Yönetimi")
             col1, col2, col3 = st.columns(3)
             col1.metric("🎯 Hedef", f"{r['target']:.2f}₺", delta=f"+%{r['gain']:.1f}")
             col2.metric("🛑 Stop", f"{r['stop']:.2f}₺", delta=f"-%{r['loss']:.1f}", delta_color="inverse")
-            col3.metric("💰 Pozisyon", f"%{r['pos_pct']}")
-    
-    st.markdown("---")
-    st.subheader("⚡ GÜNLÜK KISA VADE")
-    short_term = [r for r in results if r['change'] > 0 and r['rsi'] < 65 and r['volume_ratio'] > 80][:8]
-    if short_term:
-        cols = st.columns(4)
-        for i, r in enumerate(short_term):
-            with cols[i%4]:
-                st.markdown(f'<div style="background:linear-gradient(135deg,rgba(0,255,136,0.08),rgba(0,136,255,0.08));border:2px solid rgba(0,255,136,0.3);border-radius:16px;padding:12px;text-align:center;"><div style="font-size:18px;font-weight:900;">{r["ticker"]}</div><div style="font-size:24px;font-weight:900;">{r["price"]:.2f}₺</div><span class="badge-green">GÜN İÇİ</span></div>', unsafe_allow_html=True)
+            col3.metric("💰 Pozisyon", f"%{r['pos_pct']}", delta="Önerilen")
+            
+            st.caption("⚠️ Bu bir karar destek sistemidir. Yatırım tavsiyesi değildir.")
 
 else:
-    st.info("👆 'TÜM HİSSELERİ ANALİZ ET' butonuna tıklayın.")
+    st.info("👆 'TÜM HİSSELERİ ANALİZ ET' butonuna tıklayın. Her şey GERÇEK verilerle hesaplanacak.")
 
-# ========== BACKTEST (TÜM HİSSELER) ==========
 st.markdown("---")
-st.subheader("📊 BACKTEST - Sinyal Başarı Oranı")
+st.subheader("📈 BIST 100 ENDEKS ANALİZİ")
+try:
+    bist = yf.Ticker("XU100.IS")
+    bist_hist = bist.history(period="1mo")
+    if not bist_hist.empty and len(bist_hist) >= 5:
+        bist_close = bist_hist["Close"]
+        bist_price = bist_close.iloc[-1]
+        bist_change = ((bist_price - bist_close.iloc[-2]) / bist_close.iloc[-2]) * 100
+        col1, col2 = st.columns(2)
+        col1.metric("BIST 100", f"{bist_price:,.0f}", delta=f"%{bist_change:.2f}")
+        col2.metric("Hacim", f"{bist_hist['Volume'].iloc[-1]:,.0f}")
+except:
+    st.warning("BIST 100 verisi çekilemedi.")
+
+st.markdown("---")
+st.subheader("🌍 MAKRO EKONOMİK GÖSTERGELER")
+c1, c2, c3 = st.columns(3)
+try:
+    usd = yf.Ticker("USDTRY=X").info.get("currentPrice", 0)
+    c1.metric("💵 USD/TRY", f"{usd:.2f}₺" if usd else "Veri yok")
+except: c1.metric("💵 USD/TRY", "Veri yok")
+try:
+    gold = yf.Ticker("GC=F").info.get("currentPrice", 0)
+    c2.metric("🪙 Altın (Ons)", f"${gold:.0f}" if gold else "Veri yok")
+except: c2.metric("🪙 Altın", "Veri yok")
+try:
+    oil = yf.Ticker("BZ=F").info.get("currentPrice", 0)
+    c3.metric("🛢️ Brent", f"${oil:.0f}" if oil else "Veri yok")
+except: c3.metric("🛢️ Brent", "Veri yok")
+
+st.markdown("---")
+st.subheader("📊 BACKTEST")
 if st.button("🔄 BACKTEST ÇALIŞTIR", use_container_width=True):
     backtest_results = []
-    bt_progress = st.progress(0)
-    bt_status = st.empty()
-    
-    for i, s in enumerate(STOCKS):
-        bt_status.text(f"Backtest: {s['ticker']} ({i+1}/{len(STOCKS)})")
-        bt_progress.progress((i+1)/len(STOCKS))
+    for s in STOCKS[:30]:
         try:
             hist = yf.Ticker(s["ticker"]).history(period="6mo")
             if len(hist) < 60: continue
-            mid = len(hist) // 2
+            mid = len(hist)//2
             first, second = hist.iloc[:mid], hist.iloc[mid:]
             c1 = first["Close"]
             delta = c1.diff(); gain = delta.clip(lower=0).rolling(14).mean(); loss = (-delta.clip(upper=0)).rolling(14).mean()
@@ -408,8 +408,6 @@ if st.button("🔄 BACKTEST ÇALIŞTIR", use_container_width=True):
             correct = (signal == "AL" and actual > 0) or (signal == "SAT" and actual < 0) or signal == "BEKLE"
             backtest_results.append({"ticker":s["ticker"].replace(".IS",""),"signal":signal,"actual":f"%{actual:.1f}","correct":"✅" if correct else "❌"})
         except: pass
-    
-    bt_status.empty(); bt_progress.empty()
     if backtest_results:
         correct_count = sum(1 for r in backtest_results if r["correct"] == "✅")
         accuracy = (correct_count / len(backtest_results)) * 100
@@ -419,34 +417,4 @@ if st.button("🔄 BACKTEST ÇALIŞTIR", use_container_width=True):
         cols[2].metric("Başarı", f"%{accuracy:.0f}")
         st.dataframe(pd.DataFrame(backtest_results), use_container_width=True)
 
-# ========== MAKRO ==========
-st.markdown("---")
-st.subheader("🌍 MAKRO GÖSTERGELER")
-mc1, mc2, mc3, mc4, mc5 = st.columns(5)
-try:
-    usd = yf.download("USDTRY=X", period="2d", progress=False)
-    if not usd.empty: mc1.metric("💵 USD/TRY", f"{usd['Close'].iloc[-1]:.2f}₺")
-    else: mc1.metric("💵 USD/TRY", "Veri yok")
-except: mc1.metric("💵 USD/TRY", "Veri yok")
-try:
-    eur = usd['Close'].iloc[-1] * 1.08 if not usd.empty else 35
-    mc2.metric("💶 EUR/TRY", f"{eur:.2f}₺")
-except: mc2.metric("💶 EUR/TRY", "Veri yok")
-try:
-    gold = yf.download("GC=F", period="2d", progress=False)
-    if not gold.empty: mc3.metric("🪙 Altın (Ons)", f"${gold['Close'].iloc[-1]:.0f}")
-    else: mc3.metric("🪙 Altın", "Veri yok")
-except: mc3.metric("🪙 Altın", "Veri yok")
-try:
-    oil = yf.download("BZ=F", period="2d", progress=False)
-    if not oil.empty: mc4.metric("🛢️ Brent", f"${oil['Close'].iloc[-1]:.0f}")
-    else: mc4.metric("🛢️ Brent", "Veri yok")
-except: mc4.metric("🛢️ Brent", "Veri yok")
-try:
-    bist_idx = yf.download("XU100.IS", period="2d", progress=False)
-    if not bist_idx.empty: mc5.metric("📊 BIST 100", f"{bist_idx['Close'].iloc[-1]:,.0f}")
-    else: mc5.metric("📊 BIST 100", "Veri yok")
-except: mc5.metric("📊 BIST 100", "Veri yok")
-
-st.markdown("---")
-st.caption("⚠️ Karar Destek Sistemidir. Yatırım tavsiyesi DEĞİLDİR. Tüm veriler Yahoo Finance'ten gerçek zamanlı çekilir.")
+st.caption("⚠️ Karar Destek Sistemidir. Yatırım tavsiyesi DEĞİLDİR.")

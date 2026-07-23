@@ -210,7 +210,11 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
                 else: trend = "YATAY"
             else:
                 trend = "YATAY"
-            
+                bb_signal = "Normal"
+                bb_position = 50
+                bb_width = 5
+                cam = {}
+                cam_signal = "⚪ Hesaplanamadı"
             # ===== HACİM ANALİZİ =====
             volume_ratio = (volume / avg_volume * 100) if avg_volume > 0 else 100
             whale = "🐋 ANORMAL" if volume_ratio > 200 else "📊 YÜKSEK" if volume_ratio > 150 else "Normal"
@@ -564,11 +568,11 @@ except:
 macro_col5.metric("📊 BIST 100", f"{bist_price:,.0f}" if bist_price > 0 else "Veri yok", delta=f"%{bist_change:.2f}" if bist_change else None)
 
 # Faiz yorumu (TCMB politika faizi sabit)
-st.info(f"🏦 **TCMB Politika Faizi:** %42.5 | 💰 **Piyasa Yorumu:** {
-    'Yüksek faiz, TL varlıkları baskılar. Banka hisseleri için fırsat olabilir.' if usd_price < 35 
-    else 'Kur yükselişi ihracatçıları destekler. Döviz kazanan şirketlere bakılabilir.'
-}")
-
+try:
+    usd_msg = 'Yüksek faiz, TL varlıkları baskılar.' if usd_price < 35 else 'Kur yükselişi ihracatçıları destekler.'
+except:
+    usd_msg = 'Piyasa verisi çekilemedi.'
+st.info(f"🏦 **TCMB Politika Faizi:** %42.5 | 💰 **Piyasa Yorumu:** {usd_msg}")
 st.caption("📊 Makro veriler yfinance üzerinden 15 dakika gecikmeli gelir. Yatırım kararı için tek başına yeterli değildir.")
     # ========== BACKTEST SİSTEMİ ==========
 st.markdown("---")

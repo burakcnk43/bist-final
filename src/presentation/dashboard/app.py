@@ -272,14 +272,15 @@ if st.button("🔄 TÜM HİSSELERİ ANALİZ ET", use_container_width=True):
             elif "SAT" in cam_signal: cam_score = -3; reasons.append(("⚠️", f"Camarilla tepe satış"))
             
             # 6. Hacim
-            if vol_ratio > 200: vol_score = 2; reasons.append(("✅", "Çok yüksek hacim"))
-            elif vol_ratio > 150: vol_score = 1
+            v_score = 0
+            if vol_ratio > 200: v_score = 2; reasons.append(("✅", "Çok yüksek hacim"))
+            elif vol_ratio > 150: v_score = 1
             
             # 7. Günlük değişim
-            if change > 5: vol_score += 2
-            elif change > 2: vol_score += 1
-            elif change < -5: vol_score -= 2; reasons.append(("⚠️", "Sert düşüş"))
-            elif change < -2: vol_score -= 1
+            if change > 5: v_score += 2
+            elif change > 2: v_score += 1
+            elif change < -5: v_score -= 2; reasons.append(("⚠️", "Sert düşüş"))
+            elif change < -2: v_score -= 1
             
             # 8-9-10. Bilanço
             if pe and pe > 0 and pe < 12: fk_score = 2; reasons.append(("✅", f"F/K={pe:.1f} cazip"))
@@ -609,10 +610,6 @@ try:
     macro_col5.metric("📊 BIST 100", f"{bist_val:,.0f}" if bist_val else "Veri yok")
 except: macro_col5.metric("📊 BIST 100", "Veri yok")
     # ========== BACKTEST SİSTEMİ ==========
-st.markdown("---")
-st.subheader("📊 BACKTEST - Geçmiş Sinyal Başarı Oranı")
-st.caption("Son 6 ay verisiyle sinyaller test ediliyor...")
-
 if st.button("🔄 BACKTEST ÇALIŞTIR (50 Hisse)", use_container_width=True):
     backtest_results = []
     test_progress = st.progress(0)
@@ -637,21 +634,53 @@ if st.button("🔄 BACKTEST ÇALIŞTIR (50 Hisse)", use_container_width=True):
             close1 = first_half["Close"]
             if len(close1) < 20:
                 continue
-                
+            
+            # RSI
             delta = close1.diff()
             gain = delta.clip(lower=0).rolling(14).mean()
             loss = (-delta.clip(upper=0)).rolling(14).mean()
             rs = (gain / loss.replace(0,1)).iloc[-1]
             rsi1 = 100 - (100/(1+rs))
             
+            # MACD
+            ema12 = close1.ewm(span=12).mean()
+            ema26 = close1.ewm(span=26).mean()
+            macd1 = ema12 - ema26
+            signal1 = macd1.ewm(span=9).mean()
+            macd_up = macd1.iloc[-1] > signal1.iloc[-1]
+            
+            # Trend
             sma20_1 = close1.rolling(20).mean().iloc[-1]
             sma50_1 = close1.rolling(50).mean().iloc[-1] if len(close1)>=50 else sma20_1
             price1 = close1.iloc[-1]
             
-            if price1 > sma20_1 > sma50_1: signal = "AL"
-            elif price1 < sma20_1 < sma50_1: signal = "SAT"
+            # Bollinger
+            bb_upper1 = sma20_1 + 2*close1.rolling(20).std().iloc[-1]
+            bb_lower1 = sma20_1 - 2*close1.rolling(20).std().iloc[-1]
+            bb_dip = price1 <= bb_lower1 * 1.02
+            bb_tepe = price1 >= bb_upper1 * 0.98
+            
+            # YENİ SİNYAL MANTIĞI İLE TAHMİN
+            bullish = 0
+            bearish = 0
+            
+            if rsi1 < 30: bullish += 2
+            elif rsi1 > 70: bearish += 2
+            
+            if macd_up: bullish += 1
+            else: bearish += 1
+            
+            if price1 > sma20_1 > sma50_1: bullish += 2
+            elif price1 < sma20_1 < sma50_1: bearish += 2
+            
+            if bb_dip: bullish += 1
+            elif bb_tepe: bearish += 1
+            
+            if bullish > bearish: signal = "AL"
+            elif bearish > bullish: signal = "SAT"
             else: signal = "BEKLE"
             
+            # Gerçek sonuç
             price2_start = second_half["Close"].iloc[0]
             price2_end = second_half["Close"].iloc[-1]
             actual_change = ((price2_end - price2_start) / price2_start) * 100
@@ -667,7 +696,7 @@ if st.button("🔄 BACKTEST ÇALIŞTIR (50 Hisse)", use_container_width=True):
                 "actual": f"%{actual_change:.1f}",
                 "correct": "✅" if correct else "❌"
             })
-        except Exception as e:
+        except:
             pass
     
     test_status.empty()
@@ -679,17 +708,17 @@ if st.button("🔄 BACKTEST ÇALIŞTIR (50 Hisse)", use_container_width=True):
         accuracy = (correct_count / total * 100) if total > 0 else 0
         
         col1, col2, col3 = st.columns(3)
-        col1.metric("Toplam Test", f"{total} sinyal")
-        col2.metric("Doğru Tahmin", f"{correct_count}")
-        col3.metric("Başarı Oranı", f"%{accuracy:.0f}")
+        col1.metric("Test Edilen", f"{total}")
+        col2.metric("Doğru", f"{correct_count}")
+        col3.metric("Başarı", f"%{accuracy:.0f}")
         
         st.dataframe(pd.DataFrame(backtest_results), use_container_width=True)
         
-        if accuracy >= 60: st.success(f"✅ Backtest başarılı! %{accuracy:.0f} doğruluk.")
-        elif accuracy >= 45: st.warning(f"⚠️ Backtest orta. %{accuracy:.0f} doğruluk.")
-        else: st.error(f"❌ Backtest zayıf. %{accuracy:.0f} doğruluk.")
+        if accuracy >= 70: st.success(f"✅ Çok iyi! %{accuracy:.0f} doğruluk.")
+        elif accuracy >= 55: st.warning(f"⚠️ Orta. %{accuracy:.0f} doğruluk.")
+        else: st.error(f"❌ Düşük. %{accuracy:.0f} doğruluk.")
     else:
-        st.info("Yeterli veri bulunamadı. Bazı hisselerde 6 aylık geçmiş veri olmayabilir.")
+        st.info("Yeterli veri bulunamadı.")
 # ========== OTOMATİK ANALİZ YÖNETİMİ ==========
 if "auto_run" not in st.session_state:
     st.session_state.auto_run = False
